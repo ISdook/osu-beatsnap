@@ -36,28 +36,67 @@ jobs:
           name: test-results
           path: TestResults
 
-      - name: Package
+      # ---- portable single-file exe: everything the normal build output contains is embedded into osu-beatsnap.exe ----
+      - name: Build portable exe
+        shell: pwsh
+        run: |
+          $normal = (Resolve-Path src/OsuBeatsnap.App/bin/Release/net48).Path + '\'
+          dotnet build src/OsuBeatsnap.App/OsuBeatsnap.App.csproj -c Release -p:Portable=true "-p:PortableSource=$normal" -o artifacts/portable-build
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          Copy-Item artifacts/portable-build/osu-beatsnap.exe artifacts/release/osu-beatsnap.exe
+          Get-Item artifacts/release/osu-beatsnap.exe | Format-List Name, Length
+
+      - name: Self-test the portable exe alone in an empty folder
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'portable-check'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item artifacts/release/osu-beatsnap.exe $dir
+          Push-Location $dir
+          $p = Start-Process -FilePath .\osu-beatsnap.exe -ArgumentList '--selftest', "$dir\selftest" -Wait -PassThru
+          Get-Content "$dir\selftest\selftest.log"
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+          $s = Start-Process -FilePath .\osu-beatsnap.exe -ArgumentList '--demo', '--screenshot', "$dir\demo.png" -Wait -PassThru
+          if (-not (Test-Path "$dir\demo.png")) { throw "demo screenshot was not written ($($s.ExitCode))" }
+          Copy-Item "$dir\demo.png" $env:GITHUB_WORKSPACE\artifacts\demo.png
+          Pop-Location
+          $extra = Get-ChildItem $dir -File | Where-Object { $_.Name -ne 'osu-beatsnap.exe' -and $_.Name -ne 'demo.png' }
+          if ($extra) { throw "the exe wrote files next to itself: $($extra.Name -join ', ')" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osu-beatsnap-portable
+          path: |
+            artifacts/release/osu-beatsnap.exe
+            artifacts/demo.png
+
+      # ---- release: v<version from version.txt>; the portable exe is the only file attached ----
+      - name: Release version
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           $version = (Select-String -Path src/OsuBeatsnap.App/version.txt -Pattern 'current version: (.+)').Matches[0].Groups[1].Value.Trim()
           if ($env:GITHUB_REF -like 'refs/tags/v*') { $version = $env:GITHUB_REF_NAME.TrimStart('v') }
-          $out = "artifacts/osu-beatsnap"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item -Recurse src/OsuBeatsnap.App/bin/Release/net48/* $out
-          Get-ChildItem $out -Recurse -Include *.pdb,*.xml | Remove-Item
-          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $out
-          $zip = "artifacts/osu-beatsnap-$version-win-x64.zip"
-          Compress-Archive -Path "$out/*" -DestinationPath $zip
-          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: osu-beatsnap-win-x64
-          path: ${{ env.ZIP }}
+          "TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP }}
-          generate_release_notes: true
+          tag_name: ${{ env.TAG }}
+          name: osu!beatsnap ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          files: artifacts/release/osu-beatsnap.exe
+          overwrite_files: true
+          body_path: docs/release-notes.md
+
+      - name: Keep the portable exe as the only download
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          foreach ($a in $assets) {
+            if ($a -ne 'osu-beatsnap.exe') { gh release delete-asset $env:TAG $a --repo $env:GITHUB_REPOSITORY --yes }
+          }

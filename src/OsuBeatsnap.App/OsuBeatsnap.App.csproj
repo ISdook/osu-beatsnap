@@ -53,4 +53,22 @@
     <Content Include="binaries\soundstretch.exe" CopyToOutputDirectory="PreserveNewest" Link="binaries\soundstretch.exe" />
     <Content Include="version.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!--
+    Portable single-file build (what the GitHub release ships): build normally first, then
+      dotnet build src/OsuBeatsnap.App -c Release -p:Portable=true -p:PortableSource=<normal output folder>\ -o <dir>
+    Every file of the normal output (DLLs, libmp3lame, binaries\*.exe, version.txt) is embedded as "Embedded/<path>" and unpacked
+    at start-up by Portable/EmbeddedRuntime.cs, so <dir>\osu-beatsnap.exe runs on its own.
+  -->
+  <PropertyGroup Condition="'$(Portable)' == 'true'">
+    <IntermediateOutputPath>obj\portable\$(Configuration)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Portable)' == 'true'">
+    <PortableFile Include="$(PortableSource)**\*"
+                  Exclude="$(PortableSource)$(AssemblyName).exe;$(PortableSource)$(AssemblyName).exe.config;$(PortableSource)**\*.pdb;$(PortableSource)**\*.xml" />
+    <EmbeddedResource Include="@(PortableFile)" LogicalName="Embedded/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="CheckPortableSource" BeforeTargets="CoreCompile" Condition="'$(Portable)' == 'true'">
+    <Error Condition="'$(PortableSource)' == '' or !Exists('$(PortableSource)$(AssemblyName).exe')" Text="Portable=true needs PortableSource=(the folder of a normal Release build, ending in a backslash; it must contain $(AssemblyName).exe)." />
+  </Target>
 </Project>

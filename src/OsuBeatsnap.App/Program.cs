@@ -3,9 +3,11 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows.Forms;
 using OsuBeatsnap.App.Forms;
+using OsuBeatsnap.App.Portable;
 using OsuBeatsnap.App.Presenter;
 using OsuBeatsnap.App.Theme;
 using OsuBeatsnap.Core.Audio;
@@ -34,6 +36,7 @@ namespace OsuBeatsnap.App
             public string? TitleOverride;
             /// <summary>A .osz / .osu passed on the command line ("Open with" / file association).</summary>
             public string? MapFile;
+            public string? SelfTestFolder;
 
             public static LaunchOptions Parse(string[] args)
             {
@@ -47,6 +50,7 @@ namespace OsuBeatsnap.App
                         case "--expanded": o.Expanded = true; break;
                         case "--screenshot": if (i + 1 < args.Length) o.ScreenshotPath = args[++i]; o.Demo = true; break;
                         case "--title": if (i + 1 < args.Length) o.TitleOverride = args[++i]; break;
+                        case "--selftest": o.SelfTestFolder = i + 1 < args.Length ? args[++i] : "selftest"; break;
                         default:
                             if (!args[i].StartsWith("--", StringComparison.Ordinal) && MapFileImporter.IsSupported(args[i])) o.MapFile = args[i];
                             break;
@@ -59,6 +63,14 @@ namespace OsuBeatsnap.App
         [STAThread]
         private static int Main(string[] args)
         {
+            // portable single-file build: unpack the embedded DLLs / tools before anything else touches them
+            EmbeddedRuntime.Initialize();
+            return Run(args);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)] // must not be compiled before EmbeddedRuntime can resolve the app's assemblies
+        private static int Run(string[] args)
+        {
             // Every number is formatted / parsed with the invariant culture, on every thread (comma-decimal locales!).
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
@@ -66,6 +78,7 @@ namespace OsuBeatsnap.App
             Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
 
             var options = LaunchOptions.Parse(args);
+            if (options.SelfTestFolder != null) return SelfTest.Run(options.SelfTestFolder);
 
             Mutex? singleInstance = null;
             if (!options.Demo)
@@ -84,7 +97,7 @@ namespace OsuBeatsnap.App
                 Application.SetCompatibleTextRenderingDefault(false);
 
                 ThemeFonts.Initialize();
-                string versionFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "version.txt");
+                string versionFile = Path.Combine(EmbeddedRuntime.Directory, "version.txt");
                 var versionStore = new VersionConfigStore(versionFile);
 
                 using (var form = new MainForm())
@@ -136,7 +149,7 @@ namespace OsuBeatsnap.App
         private static MainPresenter CreatePresenter(MainForm form, VersionConfigStore versionStore)
         {
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            string binaries = Path.Combine(exeDir, "binaries");
+            string binaries = Path.Combine(EmbeddedRuntime.Directory, "binaries");
 
             var paths = AppPaths.Default();
             paths.Prepare(exeDir);

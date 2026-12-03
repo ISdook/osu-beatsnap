@@ -35,10 +35,9 @@ Start osu!, go to song select and pick a map — osu!beatsnap follows your selec
 
 ## Install
 
-1. Download `osu-beatsnap-<version>-win-x64.zip` from [Releases](../../releases/latest).
-2. Unzip it anywhere and run `osu-beatsnap.exe`.
+There is no installer: download **`osu-beatsnap.exe`** from [Releases](../../releases/latest), put it anywhere (desktop, a USB stick…) and run it. That one file is the whole app.
 
-Requires Windows 10/11 (x64) with .NET Framework 4.8 (already included in Windows 10 1903+ and Windows 11). Settings and presets are stored in `%LOCALAPPDATA%\osu-beatsnap`.
+Requires Windows 10/11 (x64) with .NET Framework 4.8 (already part of Windows 10 1903+ and Windows 11). Presets and settings are kept in `%LOCALAPPDATA%\osu-beatsnap`; on first start the exe also unpacks its helper files (audio encoder, soundstretch, oppai) there. To remove the app, delete the exe and that folder.
 
 ## Build from source
 
@@ -48,7 +47,9 @@ dotnet test  OsuBeatsnap.sln -c Release
 src\OsuBeatsnap.App\bin\Release\net48\osu-beatsnap.exe
 ```
 
-Needs the .NET SDK 8 and the .NET Framework 4.8 targeting pack (installed with Visual Studio's ".NET desktop development" workload). Every push is built and tested on Windows by GitHub Actions; pushing a `v*` tag publishes a release.
+Needs the .NET SDK 8 and the .NET Framework 4.8 targeting pack (installed with Visual Studio's ".NET desktop development" workload). Every push is built and tested on Windows by GitHub Actions, which also builds the portable single-file exe, runs its self-test (`osu-beatsnap.exe --selftest <folder>`) from an empty folder, and publishes it as the release for the version in `src/OsuBeatsnap.App/version.txt`.
+
+To build the portable exe yourself (after the normal build): `dotnet build src/OsuBeatsnap.App -c Release -p:Portable=true -p:PortableSource=<full path of src\OsuBeatsnap.App\bin\Release\net48\> -o out`
 
 A preview of the UI without osu! running: `osu-beatsnap.exe --demo` (`--state ready|notready|error|empty|generating`, `--expanded`).
 
