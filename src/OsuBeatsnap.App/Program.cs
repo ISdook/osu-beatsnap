@@ -1,0 +1,207 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+using OsuBeatsnap.App.Forms;
+using OsuBeatsnap.App.Presenter;
+using OsuBeatsnap.App.Theme;
+using OsuBeatsnap.Core.Audio;
+using OsuBeatsnap.Core.Beatmaps;
+using OsuBeatsnap.Core.Detection;
+using OsuBeatsnap.Core.Editor;
+using OsuBeatsnap.Core.Export;
+using OsuBeatsnap.Core.Import;
+using OsuBeatsnap.Core.Models;
+using OsuBeatsnap.Core.Persistence;
+using OsuBeatsnap.Core.StarRating;
+using OsuBeatsnap.Platform.Windows.Detection;
+using OsuBeatsnap.Platform.Windows.Hotkeys;
+
+namespace OsuBeatsnap.App
+{
+    internal static class Program
+    {
+        /// <summary>Command line switches (all optional; used for visual QA).</summary>
+        private sealed class LaunchOptions
+        {
+            public bool Demo;
+            public string DemoState = "ready";
+            public bool Expanded;
+            public string? ScreenshotPath;
+            public string? TitleOverride;
+            /// <summary>A .osz / .osu passed on the command line ("Open with" / file association).</summary>
+            public string? MapFile;
+
+            public static LaunchOptions Parse(string[] args)
+            {
+                var o = new LaunchOptions();
+                for (int i = 0; i < args.Length; i++)
+                {
+                    switch (args[i].ToLowerInvariant())
+                    {
+                        case "--demo": o.Demo = true; break;
+                        case "--state": if (i + 1 < args.Length) o.DemoState = args[++i].ToLowerInvariant(); o.Demo = true; break;
+                        case "--expanded": o.Expanded = true; break;
+                        case "--screenshot": if (i + 1 < args.Length) o.ScreenshotPath = args[++i]; o.Demo = true; break;
+                        case "--title": if (i + 1 < args.Length) o.TitleOverride = args[++i]; break;
+                        default:
+                            if (!args[i].StartsWith("--", StringComparison.Ordinal) && MapFileImporter.IsSupported(args[i])) o.MapFile = args[i];
+                            break;
+                    }
+                }
+                return o;
+            }
+        }
+
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            // Every number is formatted / parsed with the invariant culture, on every thread (comma-decimal locales!).
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+            Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
+
+            var options = LaunchOptions.Parse(args);
+
+            Mutex? singleInstance = null;
+            if (!options.Demo)
+            {
+                singleInstance = new Mutex(true, @"Local\osu-beatsnap-single-instance", out bool createdNew);
+                if (!createdNew)
+                {
+                    MessageBox.Show("osu!beatsnap is already running.", "osu!beatsnap", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return 1;
+                }
+            }
+
+            try
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+
+                ThemeFonts.Initialize();
+                string versionFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "version.txt");
+                var versionStore = new VersionConfigStore(versionFile);
+
+                using (var form = new MainForm())
+                {
+                    form.TitleText = options.TitleOverride ?? (options.Demo ? "osu!beatsnap" : versionStore.TitleText);
+                    form.SetCheckForUpdates(versionStore.CheckForUpdates);
+
+                    MainPresenter? presenter = null;
+                    if (options.Demo)
+                    {
+                        ApplyDemo(form, options);
+                    }
+                    else
+                    {
+                        presenter = CreatePresenter(form, versionStore);
+                        presenter.Start();
+                        if (options.TitleOverride != null) form.TitleText = options.TitleOverride;
+                        if (options.MapFile != null)
+                        {
+                            string mapFile = options.MapFile;
+                            form.Shown += (s, e) => form.BeginInvoke(new Action(() => form.RequestOpenMapFile(mapFile)));
+                        }
+                    }
+
+                    if (options.ScreenshotPath != null)
+                    {
+                        ScheduleScreenshot(form, options.ScreenshotPath);
+                    }
+
+                    try { Application.Run(form); }
+                    finally { presenter?.Dispose(); }
+                }
+
+                ThemeFonts.DisposeAll();
+                ModeIconRenderer.DisposeAll();
+                return 0;
+            }
+            finally
+            {
+                if (singleInstance != null)
+                {
+                    try { singleInstance.ReleaseMutex(); } catch (ApplicationException) { }
+                    singleInstance.Dispose();
+                }
+            }
+        }
+
+        /// <summary>The composition root: wires the real engines (oppai, SoundTouch, osu! memory reader, keyboard hook) to the form.</summary>
+        private static MainPresenter CreatePresenter(MainForm form, VersionConfigStore versionStore)
+        {
+            string exeDir = AppDomain.CurrentDomain.BaseDirectory;
+            string binaries = Path.Combine(exeDir, "binaries");
+
+            var paths = AppPaths.Default();
+            paths.Prepare(exeDir);
+            var presetStore = new FilePresetStore(paths.PresetFile);
+            var settingsStore = new FileSettingsStore(paths.SettingsFile);
+            AppSettings settings = settingsStore.Load();
+
+            var parser = new OsuBeatmapParser();
+            var stars = new OppaiStarRatingCalculator(Path.Combine(binaries, "oppai.exe"), parser);
+            var audio = new SoundStretchAudioProcessor(Path.Combine(binaries, "soundstretch.exe"));
+            var exporter = new OszBeatmapExporter(parser, audio, new ShellOszLauncher(), () => settings.SongsFolder);
+
+            // the form already exists, so the WinForms synchronization context is installed
+            var dispatcher = new SynchronizationContextDispatcher(SynchronizationContext.Current!);
+            var controller = new BeatmapEditorController(parser, stars, exporter, dispatcher);
+
+            var dialogs = new MessageBoxDialogs(form);
+            var workflow = new CreateMapWorkflow(controller, settings, settingsStore, dialogs);
+            var watcher = new OsuWatcher(new OsuMemoryProbe(), () => settings.SongsFolder);
+            var hotkeys = new LowLevelKeyboardHookManager(SynchronizationContext.Current);
+
+            // maps opened from a file (.osz exported from osu!lazer, loose .osu) are extracted here; old extractions are swept
+            var importer = new MapFileImporter(parser, Path.Combine(paths.DataDirectory, "imports"));
+            try { importer.CleanUp(TimeSpan.FromDays(7)); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+
+            return new MainPresenter(form, controller, workflow, settings, settingsStore, presetStore, versionStore, watcher, hotkeys,
+                new HotkeySound(), dialogs, importer);
+        }
+
+        private static void ApplyDemo(MainForm form, LaunchOptions options)
+        {
+            EditorSnapshot snapshot;
+            switch (options.DemoState)
+            {
+                case "notready": snapshot = DemoData.NotReady(); break;
+                case "error": snapshot = DemoData.Error(); break;
+                case "empty": snapshot = DemoData.EmptyMap(); break;
+                case "generating": snapshot = DemoData.Generating(); break;
+                default: snapshot = DemoData.Ready(); break;
+            }
+            form.Render(snapshot);
+            form.SettleAnimations();
+            if (options.Expanded) form.SetExtrasExpanded(true);
+        }
+
+        /// <summary>Waits for the first paint + animations, saves the form as PNG and exits.</summary>
+        private static void ScheduleScreenshot(MainForm form, string path)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 1500 };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                try
+                {
+                    form.SettleAnimations();
+                    using (var bmp = form.CaptureBitmap())
+                        bmp.Save(path, ImageFormat.Png);
+                }
+                finally
+                {
+                    Application.Exit();
+                }
+            };
+            form.Shown += (s, e) => timer.Start();
+        }
+    }
+}

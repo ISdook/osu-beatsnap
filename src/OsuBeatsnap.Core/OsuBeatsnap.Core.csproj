@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>OsuBeatsnap.Core</RootNamespace>
+    <AssemblyName>OsuBeatsnap.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <!-- Real builds: NAudio (mp3 decode, wav IO), NAudio.Vorbis (ogg decode), NAudio.Lame (mp3 encode, ships libmp3lame.64.dll).
+       Sandbox builds (tools/sandbox-verify/verify.sh) type-check against throwing stubs instead; NuGet is unreachable there. -->
+  <ItemGroup Condition="'$(SandboxStubs)' != 'true'">
+    <PackageReference Include="NAudio" Version="2.0.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <PackageReference Include="NAudio.Lame" Version="2.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SandboxStubs)' == 'true'">
+    <ProjectReference Include="..\..\tools\sandbox-verify\Stubs\NAudioStubs\NAudioStubs.csproj" />
+  </ItemGroup>
+</Project>

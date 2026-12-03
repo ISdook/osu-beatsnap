@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    Shared build settings.
+    Normal builds (Windows, Visual Studio, `dotnet build`) restore real NuGet packages.
+    Sandbox builds (tools/sandbox-verify/verify.sh, Linux + Mono, NuGet unreachable) pass
+    -p:SandboxStubs=true, which swaps NuGet packages for API stubs. See handoff/BUILD_NOTES.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>1.0.0</Version>
+    <Authors>ISdook</Authors>
+    <WarningLevel>4</WarningLevel>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(SandboxStubs)' == 'true'">
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <FrameworkPathOverride>/usr/lib/mono/4.8-api</FrameworkPathOverride>
+    <DefineConstants>$(DefineConstants);SANDBOX_STUBS</DefineConstants>
+  </PropertyGroup>
+</Project>

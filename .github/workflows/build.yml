@@ -1,0 +1,63 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore OsuBeatsnap.sln
+
+      - name: Build
+        run: dotnet build OsuBeatsnap.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test OsuBeatsnap.sln -c Release --no-build --logger "trx;LogFilePrefix=results" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path src/OsuBeatsnap.App/version.txt -Pattern 'current version: (.+)').Matches[0].Groups[1].Value.Trim()
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $version = $env:GITHUB_REF_NAME.TrimStart('v') }
+          $out = "artifacts/osu-beatsnap"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse src/OsuBeatsnap.App/bin/Release/net48/* $out
+          Get-ChildItem $out -Recurse -Include *.pdb,*.xml | Remove-Item
+          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $out
+          $zip = "artifacts/osu-beatsnap-$version-win-x64.zip"
+          Compress-Archive -Path "$out/*" -DestinationPath $zip
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osu-beatsnap-win-x64
+          path: ${{ env.ZIP }}
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP }}
+          generate_release_notes: true

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SANDBOX ONLY. Type-check stub for the OsuMemoryDataProvider members OsuMemoryProbe calls (NuGet is unreachable in the sandbox).
+    The member names mirror the 0.10.x README API from memory and were NOT checked against the real package: if the Windows build
+    reports an error in OsuMemoryProbe.cs, adjust that one file (see handoff/BUILD_NOTES.md).
+  -->
+  <PropertyGroup>
+    <AssemblyName>OsuMemoryStubs</AssemblyName>
+    <RootNamespace>OsuMemoryStubs</RootNamespace>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>

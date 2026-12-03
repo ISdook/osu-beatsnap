@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SANDBOX ONLY. Type-check stubs for the few NAudio / NAudio.Vorbis / NAudio.Lame members OsuBeatsnap.Core calls, used by
+    verify.sh where NuGet is unreachable. Every method throws: the sandbox can compile the real call sites, it cannot decode
+    or encode audio. Real builds reference the NuGet packages instead (see src/OsuBeatsnap.Core/OsuBeatsnap.Core.csproj).
+  -->
+  <PropertyGroup>
+    <AssemblyName>NAudioStubs</AssemblyName>
+    <RootNamespace>NAudioStubs</RootNamespace>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>

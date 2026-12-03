@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>OsuBeatsnap.Platform.Windows</RootNamespace>
+    <AssemblyName>OsuBeatsnap.Platform.Windows</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <ProjectReference Include="..\OsuBeatsnap.Core\OsuBeatsnap.Core.csproj" />
+  </ItemGroup>
+
+  <!-- osu! memory reading (osu! stable). Sandbox builds type-check against a stub; see tools/sandbox-verify. -->
+  <ItemGroup Condition="'$(SandboxStubs)' != 'true'">
+    <PackageReference Include="OsuMemoryDataProvider" Version="0.10.3" />
+    <PackageReference Include="ProcessMemoryDataFinder" Version="0.8.5" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SandboxStubs)' == 'true'">
+    <ProjectReference Include="..\..\tools\sandbox-verify\Stubs\OsuMemoryStubs\OsuMemoryStubs.csproj" />
+  </ItemGroup>
+</Project>

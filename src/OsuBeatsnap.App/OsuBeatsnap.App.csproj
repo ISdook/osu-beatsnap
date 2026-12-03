@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>osu-beatsnap</AssemblyName>
+    <RootNamespace>OsuBeatsnap.App</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <AssemblyTitle>osu!beatsnap</AssemblyTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OsuBeatsnap.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OsuBeatsnap.Core\OsuBeatsnap.Core.csproj" />
+    <ProjectReference Include="..\OsuBeatsnap.Platform.Windows\OsuBeatsnap.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SandboxStubs)' != 'true'">
+    <PackageReference Include="NAudio.Lame" Version="2.0.0" />
+  </ItemGroup>
+
+  <!-- Embedded UI assets (see 02_SONNET_BUILD_PLAN.md section 2). Logical names are "Assets.<file>". -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Comfortaa-Bold.ttf" LogicalName="Assets.Comfortaa-Bold.ttf" />
+    <EmbeddedResource Include="Assets\app.ico" LogicalName="Assets.app.ico" />
+    <EmbeddedResource Include="Assets\lock-solid.png" LogicalName="Assets.lock-solid.png" />
+    <EmbeddedResource Include="Assets\unlock-solid.png" LogicalName="Assets.unlock-solid.png" />
+    <EmbeddedResource Include="Assets\standard.png" LogicalName="Assets.standard.png" />
+    <EmbeddedResource Include="Assets\taiko.png" LogicalName="Assets.taiko.png" />
+    <EmbeddedResource Include="Assets\catch.png" LogicalName="Assets.catch.png" />
+    <EmbeddedResource Include="Assets\mania.png" LogicalName="Assets.mania.png" />
+    <EmbeddedResource Include="Assets\glow.png" LogicalName="Assets.glow.png" />
+    <EmbeddedResource Include="Assets\nobg.png" LogicalName="Assets.nobg.png" />
+    <EmbeddedResource Include="Assets\hotkey.wav" LogicalName="Assets.hotkey.wav" />
+  </ItemGroup>
+
+  <!-- Native / external binaries copied next to the exe: binaries\oppai.exe, binaries\soundstretch.exe -->
+  <ItemGroup>
+    <Content Include="binaries\oppai.exe" CopyToOutputDirectory="PreserveNewest" Link="binaries\oppai.exe" />
+    <Content Include="binaries\soundstretch.exe" CopyToOutputDirectory="PreserveNewest" Link="binaries\soundstretch.exe" />
+    <Content Include="version.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

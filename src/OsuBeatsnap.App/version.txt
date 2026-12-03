@@ -1,0 +1,4 @@
+github repository name: ISdook/osu-beatsnap
+application name: osu-beatsnap.exe
+current version: 1.0.0
+check for updates: true

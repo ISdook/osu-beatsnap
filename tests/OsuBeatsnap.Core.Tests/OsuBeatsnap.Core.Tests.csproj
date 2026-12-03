@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>OsuBeatsnap.Core.Tests</RootNamespace>
+    <AssemblyName>OsuBeatsnap.Core.Tests</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <ProjectReference Include="..\..\src\OsuBeatsnap.Core\OsuBeatsnap.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Real builds: xUnit from NuGet + NAudio.Lame native DLLs + CLI binaries for end-to-end integration tests.
+       Sandbox builds (verify.sh): API-compatible shim, see tools/sandbox-verify. -->
+  <ItemGroup Condition="'$(SandboxStubs)' != 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="NAudio.Lame" Version="2.0.0" />
+    <PackageReference Include="xunit" Version="2.6.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.4" />
+    <Content Include="..\..\src\OsuBeatsnap.App\binaries\oppai.exe" CopyToOutputDirectory="PreserveNewest" Link="binaries\oppai.exe" />
+    <Content Include="..\..\src\OsuBeatsnap.App\binaries\soundstretch.exe" CopyToOutputDirectory="PreserveNewest" Link="binaries\soundstretch.exe" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SandboxStubs)' == 'true'">
+    <ProjectReference Include="..\..\tools\sandbox-verify\XunitShim\XunitShim.csproj" />
+  </ItemGroup>
+</Project>

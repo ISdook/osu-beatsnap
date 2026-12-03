@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using OsuBeatsnap.App.Forms;
+using OsuBeatsnap.Core.Detection;
+using OsuBeatsnap.Core.Editor;
+using OsuBeatsnap.Core.Export;
+using OsuBeatsnap.Core.Hotkeys;
+using OsuBeatsnap.Core.Import;
+using OsuBeatsnap.Core.Models;
+using OsuBeatsnap.Core.Persistence;
+using OsuBeatsnap.Platform.Windows.Hotkeys;
+
+namespace OsuBeatsnap.App.Presenter
+{
+    /// <summary>
+    /// Connects the <see cref="MainForm"/> view to the editor controller, the osu! watcher, the global hotkeys and the stores
+    /// (the "full wiring" of phase 4). Persistence: presets on every Save / Rename and on close (a crash no longer loses them),
+    /// settings on close and immediately when the Songs folder, hotkeys or the high AR/OD notice flag change.
+    /// </summary>
+    internal sealed class MainPresenter : IDisposable
+    {
+        public const int PollIntervalMs = 20;
+
+        private readonly MainForm _view;
+        private readonly BeatmapEditorController _controller;
+        private readonly CreateMapWorkflow _workflow;
+        private readonly AppSettings _settings;
+        private readonly ISettingsStore _settingsStore;
+        private readonly IPresetStore _presetStore;
+        private readonly VersionConfigStore _versionStore;
+        private readonly OsuWatcher _watcher;
+        private readonly IGlobalHotkeyManager _hotkeys;
+        private readonly IHotkeySound _sound;
+        private readonly IAppDialogs _dialogs;
+        private readonly MapFileImporter? _importer;
+        private readonly Timer _pollTimer = new Timer { Interval = PollIntervalMs };
+        private bool _started, _disposed;
+
+        public MainPresenter(MainForm view, BeatmapEditorController controller, CreateMapWorkflow workflow, AppSettings settings,
+            ISettingsStore settingsStore, IPresetStore presetStore, VersionConfigStore versionStore, OsuWatcher watcher,
+            IGlobalHotkeyManager hotkeys, IHotkeySound sound, IAppDialogs dialogs, MapFileImporter? importer = null)
+        {
+            _importer = importer;
+            _view = view; _controller = controller; _workflow = workflow; _settings = settings; _settingsStore = settingsStore;
+            _presetStore = presetStore; _versionStore = versionStore; _watcher = watcher; _hotkeys = hotkeys; _sound = sound; _dialogs = dialogs;
+        }
+
+        public bool GameLoaded => _watcher.GameLoaded;
+
+        public void Start()
+        {
+            if (_started) return;
+            _started = true;
+
+            // ---- restore persisted state ------------------------------------------------------------------------
+            _controller.CreateMapHotkeyText = HotkeyForm.KeyName(_settings.Hotkeys.CreateMap);
+            _controller.ApplySettings(_settings);
+            _controller.SetProfiles(_presetStore.Load());
+            _hotkeys.SetBindings(_settings.Hotkeys);
+            _view.TitleText = _versionStore.TitleText;
+            _view.SetCheckForUpdates(_versionStore.CheckForUpdates);
+            _view.SetHotkeys(_settings.Hotkeys.ToArray());
+            _view.SetSongsFolder(_settings.SongsFolder);
+
+            // ---- controller -> view -------------------------------------------------------------------------------
+            _controller.SnapshotChanged += _view.Render;
+            _view.Render(_controller.Snapshot);
+
+            // ---- view -> controller -------------------------------------------------------------------------------
+            _view.HpChanged += _controller.SetHP;
+            _view.CsChanged += _controller.SetCS;
+            _view.ArChanged += _controller.SetAR;
+            _view.OdChanged += _controller.SetOD;
+            _view.RateChanged += rate => _controller.ApplyBpmMultiplier(rate);
+            _view.NewBpmChanged += bpm => _controller.SetBpm(bpm);
+            _view.HpLockToggled += _controller.ToggleHpLock;
+            _view.CsLockToggled += _controller.ToggleCsLock;
+            _view.ArLockToggled += _controller.ToggleArLock;
+            _view.OdLockToggled += _controller.ToggleOdLock;
+            _view.BpmLockToggled += _controller.ToggleBpmLock;
+            _view.HrToggled += _controller.SetHardRockCircleSize;
+            _view.ScaleArToggled += _controller.SetScaleAR;
+            _view.ScaleOdToggled += _controller.SetScaleOD;
+            _view.ChangePitchToggled += _controller.SetChangePitch;
+            _view.NoSpinnersToggled += _controller.SetNoSpinners;
+            _view.HighQualityMp3Toggled += _controller.SetHighQualityMp3s;
+            _view.CheckForUpdatesToggled += OnCheckForUpdatesToggled;
+            _view.ResetClicked += _controller.Reset;
+            _view.GenerateClicked += () => FireAndForget(RunCreateMapAsync());
+            _view.LoadProfileClicked += _controller.LoadProfile;
+            _view.SaveProfileClicked += OnSaveProfile;
+            _view.RenameProfileRequested += OnRenameProfile;
+            _view.HotkeysChanged += OnHotkeysChanged;
+            _view.SongsFolderChanged += OnSongsFolderChanged;
+            _view.DeleteUnusedMp3sClicked += OnDeleteUnusedMp3s;
+            _view.OpenMapFileRequested += OpenMapFile;
+            _view.FormClosing += (s, e) => Shutdown();
+
+            // ---- osu! watcher / hotkeys ---------------------------------------------------------------------------
+            _watcher.ExecutableDetected += OnOsuExecutableDetected;
+            _watcher.MapSelectScreenChanged += on => _hotkeys.Enabled = on;
+            _watcher.BeatmapSelected += path => FireAndForget(_controller.RequestBeatmapLoad(path));
+            _hotkeys.HotkeyPressed += OnHotkey;
+
+            _pollTimer.Tick += (s, e) => PollOnce();
+            _pollTimer.Start();
+        }
+
+        /// <summary>One watcher poll (the 20 ms timer calls this; tests call it directly).</summary>
+        public void PollOnce()
+        {
+            if (_disposed) return;
+            _watcher.Poll(allowBeatmapEvents: _controller.State != EditorState.GeneratingBeatmap);
+        }
+
+        // =============================================================================================================
+        // create map
+        // =============================================================================================================
+
+        public async Task<BeatmapExportResult?> RunCreateMapAsync()
+        {
+            try { return await _workflow.RunAsync(); }
+            catch (Exception ex)
+            {
+                // RunAsync reports export failures itself; anything else is a bug, but it must not take the process down
+                _dialogs.ShowError(CreateMapWorkflow.ErrorTitle, CreateMapWorkflow.Describe(ex));
+                return null;
+            }
+        }
+
+        private void OnHotkey(HotkeyAction action)
+        {
+            if (_controller.State != EditorState.Ready || _workflow.IsRunning) return;
+            if (action.Kind == HotkeyActionKind.LoadProfileAndCreateMap) _controller.LoadProfile(action.ProfileIndex);
+            if (!_controller.NewMapIsDifferent()) return;
+            _sound.Play();
+            FireAndForget(RunCreateMapAsync());
+        }
+
+        // =============================================================================================================
+        // presets, settings, dialogs
+        // =============================================================================================================
+
+        private void OnSaveProfile(int index)
+        {
+            _controller.SaveProfile(index);
+            SavePresets();
+        }
+
+        private void OnRenameProfile(int index, string name)
+        {
+            _controller.RenameProfile(index, name);
+            SavePresets();
+        }
+
+        private void SavePresets()
+        {
+            try { _presetStore.Save(_controller.UserProfiles); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _dialogs.ShowError("Saving presets failed", "Your presets could not be written to userprofiles.txt:\n" + ex.Message);
+            }
+        }
+
+        private void SaveSettings()
+        {
+            _controller.ExtractSettings(_settings);
+            try { _settingsStore.Save(_settings); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { /* settings are a convenience; never block closing */ }
+        }
+
+        private void OnHotkeysChanged(int[] keys)
+        {
+            _settings.Hotkeys = HotkeyBindings.FromArray(keys);
+            _hotkeys.SetBindings(_settings.Hotkeys);
+            _controller.CreateMapHotkeyText = HotkeyForm.KeyName(_settings.Hotkeys.CreateMap);
+            _view.SetHotkeys(_settings.Hotkeys.ToArray());
+            SaveSettings();
+        }
+
+        private void OnSongsFolderChanged(string folder)
+        {
+            _settings.SongsFolder = folder ?? "";
+            _view.SetSongsFolder(_settings.SongsFolder);
+            _watcher.ForgetCurrentBeatmap();
+            SaveSettings();
+        }
+
+        private void OnOsuExecutableDetected(string? exePath)
+        {
+            if (!string.IsNullOrEmpty(_settings.SongsFolder)) return; // a configured folder always wins
+            string? songs = OsuSongsFolderResolver.Resolve(exePath);
+            if (songs == null) return;
+            OnSongsFolderChanged(songs);
+        }
+
+        private void OnCheckForUpdatesToggled(bool value)
+        {
+            try { _versionStore.SetCheckForUpdates(value); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { /* read-only install folder */ }
+        }
+
+        // =============================================================================================================
+        // open a .osz / .osu from disk (osu!lazer exports, maps outside the Songs folder)
+        // =============================================================================================================
+
+        public const string OpenMapTitle = "Open Map File";
+
+        /// <summary>Opens <paramref name="path"/> (.osu, or .osz which is extracted first) in the editor.</summary>
+        public void OpenMapFile(string path)
+        {
+            if (_disposed || _importer == null) return;
+            if (_controller.State == EditorState.GeneratingBeatmap || _workflow.IsRunning)
+            {
+                _dialogs.ShowInfo(OpenMapTitle, "Please wait until the current map has been created.");
+                return;
+            }
+
+            IReadOnlyList<ImportedDifficulty> difficulties;
+            var previousCursor = Cursor.Current;
+            try
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                difficulties = _importer.Import(path);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException
+                                       || ex is InvalidDataException || ex is ArgumentException)
+            {
+                _dialogs.ShowError(OpenMapTitle, "Could not open " + Path.GetFileName(path) + ":\n" + ex.Message);
+                return;
+            }
+            finally
+            {
+                Cursor.Current = previousCursor;
+            }
+
+            string? chosen = _view.ChooseDifficulty(difficulties);
+            if (chosen == null) return;
+            FireAndForget(_controller.RequestBeatmapLoad(chosen));
+        }
+
+        private void OnDeleteUnusedMp3s()
+        {
+            if (_watcher.GameLoaded)
+            {
+                _dialogs.ShowInfo("Delete Unused MP3s", "Please close osu! first: it keeps the generated mp3 files open while it is running.");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(_settings.SongsFolder) || !Directory.Exists(_settings.SongsFolder))
+            {
+                _dialogs.ShowInfo("Delete Unused MP3s", "Set your osu! Songs folder first (the Songs Folder button).");
+                return;
+            }
+
+            var store = new Mp3ManifestStore(_settings.SongsFolder);
+            var entries = store.GetUnusedMp3s();
+            var chosen = _view.ShowDeleteMp3sDialog(entries);
+            if (chosen.Count == 0) return;
+
+            var selected = entries.Where(e => chosen.Contains(e.FullPath, StringComparer.OrdinalIgnoreCase)).ToList();
+            var result = store.DeleteUnusedMp3s(selected);
+            if (result.Failed.Count > 0)
+                _dialogs.ShowInfo("Delete Unused MP3s", result.Failed.Count + " file(s) could not be deleted (still in use?):\n" + string.Join("\n", result.Failed));
+            else if (result.Deleted > 0)
+                _dialogs.ShowInfo("Success", "Deleted " + result.Deleted + " file(s).");
+        }
+
+        // =============================================================================================================
+        // lifetime
+        // =============================================================================================================
+
+        public void Shutdown()
+        {
+            if (_disposed) return;
+            _pollTimer.Stop();
+            _hotkeys.Enabled = false;
+            SavePresets();
+            SaveSettings();
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            Shutdown();
+            _disposed = true;
+            _controller.SnapshotChanged -= _view.Render;
+            _pollTimer.Dispose();
+            _hotkeys.Dispose();
+            _watcher.Dispose();
+            _controller.Dispose();
+            (_sound as IDisposable)?.Dispose();
+        }
+
+        private static void FireAndForget(Task task)
+        {
+            task.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+        }
+    }
+}

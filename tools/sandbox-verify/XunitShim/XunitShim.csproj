@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SANDBOX ONLY: a tiny xUnit-API-compatible attribute/Assert library + console runner, used by verify.sh where
+    NuGet (xunit) is unreachable. Real builds reference the xunit NuGet packages instead (see tests/*/*.csproj).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>XunitShim</AssemblyName>
+    <RootNamespace>Xunit</RootNamespace>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>

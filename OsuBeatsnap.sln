@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{BB03F2A6-59BA-42C9-831F-3D5060C74533}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OsuBeatsnap.App", "src\OsuBeatsnap.App\OsuBeatsnap.App.csproj", "{1817AAB7-7F51-43E7-A047-897B817B4067}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OsuBeatsnap.Core", "src\OsuBeatsnap.Core\OsuBeatsnap.Core.csproj", "{E73FDC00-F666-44C9-9254-3790F1DC95E2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OsuBeatsnap.Platform.Windows", "src\OsuBeatsnap.Platform.Windows\OsuBeatsnap.Platform.Windows.csproj", "{66C7656F-3DBA-4D58-BDBE-B3DCC799F561}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F2F7437D-AABE-4A6C-BBA7-C1812A4E2CD3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OsuBeatsnap.App.Tests", "tests\OsuBeatsnap.App.Tests\OsuBeatsnap.App.Tests.csproj", "{6D8FFCD1-6296-4D51-B2F2-CA842CC84DC0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OsuBeatsnap.Core.Tests", "tests\OsuBeatsnap.Core.Tests\OsuBeatsnap.Core.Tests.csproj", "{1A4A6BE7-548B-49B3-A25D-2DC9B6A94B12}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1817AAB7-7F51-43E7-A047-897B817B4067}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1817AAB7-7F51-43E7-A047-897B817B4067}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1817AAB7-7F51-43E7-A047-897B817B4067}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1817AAB7-7F51-43E7-A047-897B817B4067}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E73FDC00-F666-44C9-9254-3790F1DC95E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E73FDC00-F666-44C9-9254-3790F1DC95E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E73FDC00-F666-44C9-9254-3790F1DC95E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E73FDC00-F666-44C9-9254-3790F1DC95E2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{66C7656F-3DBA-4D58-BDBE-B3DCC799F561}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{66C7656F-3DBA-4D58-BDBE-B3DCC799F561}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{66C7656F-3DBA-4D58-BDBE-B3DCC799F561}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{66C7656F-3DBA-4D58-BDBE-B3DCC799F561}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D8FFCD1-6296-4D51-B2F2-CA842CC84DC0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D8FFCD1-6296-4D51-B2F2-CA842CC84DC0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D8FFCD1-6296-4D51-B2F2-CA842CC84DC0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D8FFCD1-6296-4D51-B2F2-CA842CC84DC0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1A4A6BE7-548B-49B3-A25D-2DC9B6A94B12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A4A6BE7-548B-49B3-A25D-2DC9B6A94B12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A4A6BE7-548B-49B3-A25D-2DC9B6A94B12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A4A6BE7-548B-49B3-A25D-2DC9B6A94B12}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{1817AAB7-7F51-43E7-A047-897B817B4067} = {BB03F2A6-59BA-42C9-831F-3D5060C74533}
+		{E73FDC00-F666-44C9-9254-3790F1DC95E2} = {BB03F2A6-59BA-42C9-831F-3D5060C74533}
+		{66C7656F-3DBA-4D58-BDBE-B3DCC799F561} = {BB03F2A6-59BA-42C9-831F-3D5060C74533}
+		{6D8FFCD1-6296-4D51-B2F2-CA842CC84DC0} = {F2F7437D-AABE-4A6C-BBA7-C1812A4E2CD3}
+		{1A4A6BE7-548B-49B3-A25D-2DC9B6A94B12} = {F2F7437D-AABE-4A6C-BBA7-C1812A4E2CD3}
+	EndGlobalSection
+EndGlobal

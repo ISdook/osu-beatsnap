@@ -1,0 +1,6 @@
+<Project>
+  <!-- C# 9/10 records and init-only setters on net48 need this compiler-recognised type. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)build\Polyfills.cs" Link="Polyfills.cs" Visible="false" />
+  </ItemGroup>
+</Project>
