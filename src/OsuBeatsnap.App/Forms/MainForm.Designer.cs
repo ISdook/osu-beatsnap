@@ -55,6 +55,7 @@ namespace OsuBeatsnap.App.Forms
         private readonly Button[] saveButtons = new Button[4];
         private readonly Button[] renameButtons = new Button[4];
         private Button showExtrasButton = null!;
+        private Button updateButton = null!;
 
         // ---- More! drawer --------------------------------------------------------------------------------------
         private OsuCheckBox changePitchCheck = null!, noSpinnersCheck = null!, highQualityMp3Check = null!, updatesCheck = null!;
@@ -100,6 +101,23 @@ namespace OsuBeatsnap.App.Forms
             minimizeButton = NewTitleButton("\U0001F5D5", 337);
             minimizeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x3B, 0x30, 0x4B);
             minimizeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(0x2C, 0x22, 0x3A);
+            updateButton = new Button
+            {
+                Text = "Update",
+                Bounds = new Rectangle(250, 5, 82, 20),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeColors.TitleBar,
+                ForeColor = ThemeColors.Disabled,
+                Font = ThemeFonts.Segoe(8.25f, FontStyle.Bold),
+                UseVisualStyleBackColor = false,
+                TabStop = false,
+                Cursor = Cursors.Hand,
+            };
+            updateButton.FlatAppearance.BorderSize = 1;
+            updateButton.FlatAppearance.BorderColor = Color.FromArgb(0x3B, 0x30, 0x4B);
+            updateButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x3B, 0x30, 0x4B);
+            updateButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(0x2C, 0x22, 0x3A);
+            titlePanel.Controls.Add(updateButton);
             titlePanel.Controls.Add(minimizeButton);
             titlePanel.Controls.Add(closeButton);
 

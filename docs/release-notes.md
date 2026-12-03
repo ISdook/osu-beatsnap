@@ -2,9 +2,15 @@
 
 ### Download
 **`osu-beatsnap.exe`** below is the whole app — portable, no installer, nothing to unzip. Put it anywhere and run it.
-Needs Windows 10/11 x64 (with .NET Framework 4.8, already part of Windows).
+Needs Windows 10/11 x64 (with .NET Framework 4.8, already part of Windows). From 1.1.0 on, the small **Update** button in the title bar updates it in place.
 
-### Highlights
-- **osu!lazer**: export a map as `.osz` (editor → File → Export → Export package), open it with **Open .osz / .osu** or drag it onto the window, press **Create Map** — lazer imports the new difficulty.
-- **osu! stable**: follows your song-select choice automatically.
-- Live star rating, 4 presets, global hotkeys (`Ctrl+Shift+X`), change-pitch / no-spinners / high-quality mp3 options.
+### What's new in 1.1.0
+- **No more lag with osu!lazer running.** lazer's process is also called `osu!`, and the app was scanning it with the osu! stable memory reader 50 times a second. lazer is now recognised and skipped.
+- **Auto-detect in osu!lazer** through [tosu](https://github.com/tosuapp/tosu): while tosu is running, the map you pick in lazer's song select loads automatically.
+- **Safe lazer import:** created difficulties are sent to lazer as their own set, so lazer never replaces the original set (1.0.0 kept the original set ID, which makes lazer delete the old copy on import).
+- **Update button** in the title bar (checks GitHub, downloads and restarts).
+- Cleaner look while no map is loaded (dark boxes + a hint instead of grey boxes).
+
+### Using it with osu!lazer
+- **Automatic:** run tosu (download it from its GitHub releases), then just pick maps in lazer.
+- **Manual:** export a map as `.osz` (editor → File → Export → Export package) and drop it on the window.

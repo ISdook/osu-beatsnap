@@ -20,14 +20,13 @@
 
 ## Using it with osu!lazer
 
-lazer stores beatmaps in its own database, so osu!beatsnap works from an exported `.osz`:
+lazer can't be read the way osu! stable can, so osu!beatsnap gets lazer's current map from **[tosu](https://github.com/tosuapp/tosu)**, the memory reader lazer players use for pp counters and overlays:
 
-1. In osu!lazer, export the beatmap as an `.osz` (in the editor: **File → Export → Export package**; or right-click the set in song select and choose **Export**). lazer puts it in its `exports` folder.
-2. In osu!beatsnap click **Open .osz / .osu** (or drag the `.osz` onto the window, or use *More! → Open Map File*). Pick the difficulty if the set has several.
-3. Change the rate / settings and press **Create Map**.
-4. The new `.osz` opens automatically and lazer imports it — the new difficulty shows up next to the original.
+1. Download tosu from its [releases](https://github.com/tosuapp/tosu/releases), unzip it and run `tosu.exe` (keep it running).
+2. Start osu!lazer and osu!beatsnap, then pick a map in lazer's song select. osu!beatsnap loads it automatically. The banner shows *"following lazer's song select through tosu"* while this works.
+3. Change the rate / settings and press **Create Map** (or `Ctrl+Shift+X`). The new `.osz` opens and lazer imports it as its **own** set, so your original set is never touched.
 
-You can also start it with a file: `osu-beatsnap.exe "C:\path\to\map.osz"`.
+Without tosu you can still export a map from lazer as an `.osz` (editor: **File → Export → Export package**) and drop it on the window (or use **Open .osz / .osu**).
 
 ## Using it with osu! stable
 
@@ -36,6 +35,8 @@ Start osu!, go to song select and pick a map — osu!beatsnap follows your selec
 ## Install
 
 There is no installer: download **`osu-beatsnap.exe`** from [Releases](../../releases/latest), put it anywhere (desktop, a USB stick…) and run it. That one file is the whole app.
+
+The small **Update** button in the title bar checks for a newer version and updates the exe in place.
 
 Requires Windows 10/11 (x64) with .NET Framework 4.8 (already part of Windows 10 1903+ and Windows 11). Presets and settings are kept in `%LOCALAPPDATA%\osu-beatsnap`; on first start the exe also unpacks its helper files (audio encoder, soundstretch, oppai) there. To remove the app, delete the exe and that folder.
 

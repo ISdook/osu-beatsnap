@@ -19,6 +19,8 @@ public sealed class VersionConfigStore
 {
     private const string CurrentVersionKey = "current version";
     private const string CheckForUpdatesKey = "check for updates";
+    private const string RepositoryKey = "github repository name";
+    public const string DefaultRepository = "ISdook/osu-beatsnap";
 
     private readonly string _path;
 
@@ -48,6 +50,17 @@ public sealed class VersionConfigStore
             try { return ReadValues().TryGetValue(CurrentVersionKey, out var v) && v.Length > 0 ? v : null; }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
+        }
+    }
+
+    /// <summary>GitHub "owner/repo" the updater checks (falls back to <see cref="DefaultRepository"/>).</summary>
+    public string Repository
+    {
+        get
+        {
+            try { return ReadValues().TryGetValue(RepositoryKey, out var v) && v.Contains("/") ? v : DefaultRepository; }
+            catch (IOException) { return DefaultRepository; }
+            catch (UnauthorizedAccessException) { return DefaultRepository; }
         }
     }
 

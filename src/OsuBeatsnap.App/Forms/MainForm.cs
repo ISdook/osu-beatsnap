@@ -83,6 +83,8 @@ namespace OsuBeatsnap.App.Forms
         public event Action? DeleteUnusedMp3sClicked;
         /// <summary>The user picked (button / drag &amp; drop / command line) a .osz or .osu file to open.</summary>
         public event Action<string>? OpenMapFileRequested;
+        /// <summary>The small "Update" button in the title bar was clicked.</summary>
+        public event Action? UpdateClicked;
 
         public MainForm()
         {
@@ -169,6 +171,7 @@ namespace OsuBeatsnap.App.Forms
             titlePanel.MouseUp += (s, e) => _drag = false;
             closeButton.Click += (s, e) => Close();
             minimizeButton.Click += (s, e) => WindowState = FormWindowState.Minimized;
+            updateButton.Click += (s, e) => UpdateClicked?.Invoke();
 
             // clicking anywhere that is not an input removes focus from text boxes
             MouseDown += (s, e) => ActiveControl = null;
@@ -419,6 +422,17 @@ namespace OsuBeatsnap.App.Forms
                 if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(dlg.FileName))
                     OpenMapFileRequested?.Invoke(dlg.FileName);
             }
+        }
+
+        /// <summary>Text / look of the title bar's update button (<paramref name="highlight"/>: an update is available).</summary>
+        public void SetUpdateButton(string text, bool highlight, bool enabled = true)
+        {
+            updateButton.Text = text;
+            updateButton.Enabled = enabled;
+            updateButton.BackColor = highlight ? ThemeColors.AccentPink2 : ThemeColors.TitleBar;
+            updateButton.ForeColor = highlight ? Color.White : ThemeColors.Disabled;
+            updateButton.FlatAppearance.BorderColor = highlight ? ThemeColors.Pink : Color.FromArgb(0x3B, 0x30, 0x4B);
+            updateButton.FlatAppearance.MouseOverBackColor = highlight ? ThemeColors.Pink : Color.FromArgb(0x3B, 0x30, 0x4B);
         }
 
         public const string DefaultHintTitle = "Select a map in osu!";

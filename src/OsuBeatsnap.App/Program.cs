@@ -8,6 +8,7 @@ using System.Threading;
 using System.Windows.Forms;
 using OsuBeatsnap.App.Forms;
 using OsuBeatsnap.App.Portable;
+using OsuBeatsnap.App.Updates;
 using OsuBeatsnap.App.Presenter;
 using OsuBeatsnap.App.Theme;
 using OsuBeatsnap.Core.Audio;
@@ -38,6 +39,8 @@ namespace OsuBeatsnap.App
             /// <summary>A .osz / .osu passed on the command line ("Open with" / file association).</summary>
             public string? MapFile;
             public string? SelfTestFolder;
+            /// <summary>Set by the updater: the previous version's process id (wait for it, then delete its .old exe).</summary>
+            public int? UpdatedFrom;
 
             public static LaunchOptions Parse(string[] args)
             {
@@ -51,6 +54,9 @@ namespace OsuBeatsnap.App
                         case "--expanded": o.Expanded = true; break;
                         case "--screenshot": if (i + 1 < args.Length) o.ScreenshotPath = args[++i]; o.Demo = true; break;
                         case "--title": if (i + 1 < args.Length) o.TitleOverride = args[++i]; break;
+                        case "--updated-from":
+                            if (i + 1 < args.Length && int.TryParse(args[++i], out int pid)) o.UpdatedFrom = pid;
+                            break;
                         case "--selftest": o.SelfTestFolder = i + 1 < args.Length ? args[++i] : "selftest"; break;
                         default:
                             if (!args[i].StartsWith("--", StringComparison.Ordinal) && MapFileImporter.IsSupported(args[i])) o.MapFile = args[i];
@@ -80,6 +86,7 @@ namespace OsuBeatsnap.App
 
             var options = LaunchOptions.Parse(args);
             if (options.SelfTestFolder != null) return SelfTest.Run(options.SelfTestFolder);
+            if (!options.Demo) AppUpdater.FinishPreviousUpdate(options.UpdatedFrom);
 
             Mutex? singleInstance = null;
             if (!options.Demo)
@@ -115,6 +122,7 @@ namespace OsuBeatsnap.App
                     {
                         presenter = CreatePresenter(form, versionStore);
                         presenter.Start();
+                        new AppUpdater(form, versionStore).Start();
                         if (options.TitleOverride != null) form.TitleText = options.TitleOverride;
                         if (options.MapFile != null)
                         {
