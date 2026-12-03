@@ -89,22 +89,6 @@ jobs:
           if ($env:GITHUB_REF -like 'refs/tags/v*') { $version = $env:GITHUB_REF_NAME.TrimStart('v') }
           "TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: One-time reset of all releases and tags (only while .github/reset-releases exists)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('.github/reset-releases') != ''
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $repo = $env:GITHUB_REPOSITORY
-          foreach ($t in (gh release list --repo $repo --limit 200 --json tagName --jq '.[].tagName')) {
-            "deleting release $t"
-            gh release delete $t --repo $repo --cleanup-tag --yes
-          }
-          foreach ($t in (gh api "repos/$repo/tags" --paginate --jq '.[].name')) {
-            "deleting tag $t"
-            gh api -X DELETE "repos/$repo/git/refs/tags/$t"
-          }
-
       - name: Publish release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
