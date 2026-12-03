@@ -43,8 +43,9 @@ namespace OsuBeatsnap.App.Theme
                 using (var s = Open("app.ico"))
                     return new Icon(s, new Size(size, size));
             }
-            catch
+            catch (Exception ex)
             {
+                Core.Logging.AppLog.Warn("could not load the embedded icon at " + size + "px", ex);
                 return null;
             }
         }

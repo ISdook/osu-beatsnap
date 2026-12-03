@@ -93,7 +93,7 @@ namespace OsuBeatsnap.App.Forms
             ThemeFonts.Initialize();
             InitializeComponent();
             _titleIcon = Assets.TryLoadIcon(16);
-            Icon? appIcon = Assets.TryLoadIcon(32);
+            Icon? appIcon = WindowIcons.FromExe() ?? Assets.TryLoadIcon(32);
             if (appIcon != null) Icon = appIcon;
             WireViewEvents();
             songDisplay.SetHint(DefaultHintTitle, DefaultHintText);
@@ -106,7 +106,13 @@ namespace OsuBeatsnap.App.Forms
         // window chrome
         // =============================================================================================================
 
-        protected override CreateParams CreateParams
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);           // WinForms sends its own (default) icon here...
+            WindowIcons.Apply(Handle);         // ...so the exe's icon is set afterwards: taskbar, Alt+Tab, title
+        }
+
+                protected override CreateParams CreateParams
         {
             get
             {

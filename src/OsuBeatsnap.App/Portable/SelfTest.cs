@@ -106,6 +106,17 @@ SliderTickRate:1
                 log.AppendLine("     tosu reachable: " + (new OsuBeatsnap.Core.Lazer.TosuHttpClient().TryRead() != null));
             });
             Step("osu!lazer database support (Realm)", () => log.AppendLine("     " + OsuBeatsnap.App.Lazer.LazerDirectWriter.SelfTest()));
+            Step("taskbar icon", () =>
+            {
+                using (var form = new System.Windows.Forms.Form { ShowInTaskbar = false, FormBorderStyle = System.Windows.Forms.FormBorderStyle.None })
+                {
+                    IntPtr handle = form.Handle; // creates the window
+                    if (!OsuBeatsnap.App.Theme.WindowIcons.Apply(handle)) throw new InvalidOperationException("the exe icon could not be applied");
+                    IntPtr current = OsuBeatsnap.App.Theme.WindowIcons.CurrentBigIcon(handle);
+                    if (current == IntPtr.Zero || current != OsuBeatsnap.App.Theme.WindowIcons.LoadedBigIcon)
+                        throw new InvalidOperationException("the window does not report the exe icon");
+                }
+            });
             Step(".osz import", () =>
             {
                 string osz = Path.Combine(folder, "set.osz");
