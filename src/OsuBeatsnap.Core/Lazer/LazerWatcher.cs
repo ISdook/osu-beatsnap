@@ -64,6 +64,9 @@ public sealed class LazerWatcher : IDisposable
 
     public LazerStatus Status => _status;
 
+    /// <summary>osu!lazer's file store folder as tosu last reported it (its parent holds client.realm).</summary>
+    public string? LastFilesFolder { get; private set; }
+
     /// <summary>lazer checksum of a map this watcher loaded, or null (map from osu! stable / a file).</summary>
     public string? ChecksumOf(string? osuPath) => _stager.ChecksumOf(osuPath);
 
@@ -127,6 +130,7 @@ public sealed class LazerWatcher : IDisposable
         }
 
         SetStatus(LazerStatus.Following);
+        if (!string.IsNullOrWhiteSpace(snapshot.SongsFolder)) LastFilesFolder = snapshot.SongsFolder;
         SetMapSelect(snapshot.OnMapSelectScreen);
         if (!snapshot.OnMapSelectScreen || _paused) return;
         if (string.IsNullOrEmpty(snapshot.BeatmapFile)) return;

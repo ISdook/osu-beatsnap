@@ -30,6 +30,9 @@
 
   <ItemGroup Condition="'$(SandboxStubs)' != 'true'">
     <PackageReference Include="NAudio.Lame" Version="2.0.0" />
+    <!-- writes difficulties into osu!lazer's database; Realm must stay the version osu!lazer uses (see the project file) -->
+    <ProjectReference Include="..\OsuBeatsnap.LazerDb\OsuBeatsnap.LazerDb.csproj" />
+    <PackageReference Include="Realm" Version="20.1.0" />
   </ItemGroup>
 
   <!-- Embedded UI assets (see 02_SONNET_BUILD_PLAN.md section 2). Logical names are "Assets.<file>". -->

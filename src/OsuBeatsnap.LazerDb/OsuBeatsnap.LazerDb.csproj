@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Writes a new difficulty straight into osu!lazer's database (client.realm). netstandard2.0 so the net48 app and the
+    net10.0 integration test (which runs osu!lazer's own code) share the exact same writer.
+    The Realm version MUST equal osu!lazer's (osu.Game.csproj): a different Realm core could upgrade the file format and lock lazer out.
+    Not built in the Linux sandbox (NuGet is unreachable there); GitHub Actions builds and tests it on Windows.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>OsuBeatsnap.LazerDb</RootNamespace>
+    <AssemblyName>OsuBeatsnap.LazerDb</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Realm" Version="20.1.0" />
+  </ItemGroup>
+</Project>

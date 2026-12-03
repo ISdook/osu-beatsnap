@@ -4,6 +4,12 @@
 **`osu-beatsnap.exe`** below is the whole app — portable, no installer, nothing to unzip. Put it anywhere and run it.
 Needs Windows 10/11 x64 (with .NET Framework 4.8, already part of Windows). From 1.1.0 on, the small **Update** button in the title bar updates it in place.
 
+### What's new in 1.5.0
+- **Press Create Map and play.** For osu!lazer maps the new difficulty is written straight into osu!lazer's database and appears in the **same set** right away — no editor, no "Edit externally", nothing to click in lazer.
+- **Backup first, every time.** Before each change, a copy of lazer's database (`client.realm`) is saved to `%LOCALAPPDATA%\osu-beatsnap\lazer-backups` (the newest 5 are kept).
+- **Safety checks:** osu!beatsnap only writes when lazer's database is the exact format it was built and tested for, and never changes lazer's database version. Otherwise (or on any error) it falls back to lazer's "Edit externally" and tells you why — see `More! → Open Logs`.
+- Tested on every build against osu!lazer's own database code: lazer must see the new difficulty in the set, read it, reopen its database afterwards and be able to open a backup.
+
 ### What's new in 1.4.0
 - **Create Map on an osu!lazer map always adds the difficulty to the same set** — the "separate set" option is gone. A small window tells you what to do in lazer:
   1. open the map in lazer's editor → **File → Edit externally**

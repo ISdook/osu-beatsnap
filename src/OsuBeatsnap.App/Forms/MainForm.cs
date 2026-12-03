@@ -631,7 +631,8 @@ namespace OsuBeatsnap.App.Forms
             StyleActionButton(resetButton, canAct, ThemeColors.ResetBlue);
             StyleActionButton(generateMapButton, canAct, ThemeColors.AccentPink2);
             generateMapButton.Text = generating ? "Working..." : (_createMapStatus ?? "Create Map");
-            generateMapButton.Subtext = _createMapStatus != null ? "click to stop waiting" : "Ctrl+Shift+" + s.CreateMapHotkeyText;
+            generateMapButton.Subtext = _createMapStatus != null && _createMapStatus.StartsWith("Waiting", StringComparison.Ordinal)
+                ? "click to stop waiting" : "Ctrl+Shift+" + s.CreateMapHotkeyText;
             generateMapButton.SubtextColor = canAct ? ThemeColors.Plum : ThemeColors.Disabled;
             generateMapButton.Invalidate();
             resetButton.Invalidate();

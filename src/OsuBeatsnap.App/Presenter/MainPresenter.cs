@@ -168,6 +168,12 @@ namespace OsuBeatsnap.App.Presenter
         /// <summary>True when osu!lazer is running or installed (set by Program). Null / false: maps are exported as an .osz.</summary>
         public Func<bool>? LazerAvailable { get; set; }
 
+        /// <summary>Writes a difficulty straight into osu!lazer's database (set by Program); null: only "Edit externally" is used.</summary>
+        public Func<Lazer.LazerDirectInput, Lazer.LazerDirectOutcome>? LazerDirectWrite { get; set; }
+
+        /// <summary>Folder for the backups of osu!lazer's database taken before each direct write.</summary>
+        public string LazerBackupDirectory { get; set; } = Path.Combine(Path.GetTempPath(), "osu-beatsnap", "lazer-backups");
+
         public async Task<BeatmapExportResult?> RunCreateMapAsync()
         {
             if (_lazerWait != null) { _lazerWaitWindow?.Activate(); return null; } // already waiting for lazer
@@ -177,6 +183,14 @@ namespace OsuBeatsnap.App.Presenter
             var original = _controller.OriginalBeatmap;
             if (original != null && _controller.State == EditorState.Ready && !_workflow.IsRunning && IsLazerMap(original.Filename))
             {
+                // 1) straight into osu!lazer's database: the difficulty is in the set immediately, nothing to do in lazer
+                if (LazerDirectWrite != null)
+                {
+                    var direct = await TryAddToLazerDatabaseAsync(original);
+                    if (direct.Handled) return direct.Result;
+                }
+
+                // 2) fallback: lazer's own "Edit externally" (waits for the user to open it)
                 string? mount = await WaitForLazerEditFolderAsync(original);
                 if (mount == null) return null;
                 _controller.ExportTargetFolder = mount;
@@ -204,6 +218,81 @@ namespace OsuBeatsnap.App.Presenter
                     "Last step: switch to osu!lazer and click \"Finish editing and import changes\".\n" +
                     "It then appears in the same set as the other difficulties.");
             return result;
+        }
+
+        private async Task<(bool Handled, BeatmapExportResult? Result)> TryAddToLazerDatabaseAsync(Core.Beatmaps.BeatmapDocument original)
+        {
+            string work = Path.Combine(Path.GetTempPath(), "osu-beatsnap", "lazer-out", Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(work);
+                string originalMd5 = await Task.Run(() => LazerEditMounts.Md5(original.Filename));
+                bool preDt = false;
+
+                // build the difficulty (and its audio) into a scratch folder first
+                _controller.ExportTargetFolder = work;
+                BeatmapExportResult? built;
+                try { built = await _workflow.RunAsync(); }
+                finally { _controller.ExportTargetFolder = null; }
+                if (built == null) return (true, null); // cancelled or failed (the workflow already reported it)
+                preDt = built.PreDoubleTime;
+
+                string newOsu = Path.Combine(work, built.OsuFileName);
+                var doc = await Task.Run(() => new Core.Beatmaps.OsuBeatmapParser().ParseFile(newOsu));
+                decimal originalBpm = original.OriginalBpms.Bpm, newBpm = doc.OriginalBpms.Bpm;
+                var input = new Lazer.LazerDirectInput
+                {
+                    LazerFilesFolder = _lazer?.LastFilesFolder,
+                    OriginalMd5 = originalMd5,
+                    NewOsuPath = newOsu,
+                    NewOsuFileName = built.OsuFileName,
+                    NewAudioPath = built.AudioGenerated ? Path.Combine(work, built.AudioFilename) : null,
+                    AudioFileName = built.AudioFilename,
+                    DifficultyName = doc.Version,
+                    DrainRate = (float)doc.HPDrainRate,
+                    CircleSize = (float)doc.CircleSize,
+                    OverallDifficulty = (float)doc.OverallDifficulty,
+                    ApproachRate = (float)doc.ApproachRate,
+                    Rate = originalBpm > 0 && newBpm > 0 ? (double)(newBpm / originalBpm) : 1.0,
+                    StarRating = !preDt && _controller.StarRating.Success ? (double)_controller.StarRating.Stars : (double?)null,
+                    TotalObjectCount = doc.HitObjectCount,
+                    EndTimeObjectCount = doc.Working.HitObjects.Count(h => h.IsSlider || h.IsSpinner || h.IsManiaHold),
+                    PreviewTime = doc.PreviewTime,
+                    BackupDirectory = LazerBackupDirectory,
+                };
+                AppLog.Info("lazer database write: " + built.OsuFileName + " (md5 of original " + originalMd5 + ", lazer files " + (input.LazerFilesFolder ?? "?") + ")");
+                var outcome = await Task.Run(() => LazerDirectWrite!(input));
+                if (outcome.Success)
+                {
+                    AppLog.Info("lazer database write OK: " + outcome.Message + ", backup " + outcome.BackupPath);
+                    FlashCreateMapStatus("Added to osu!lazer \u2713");
+                    _sound.Play();
+                    return (true, built with { TargetFolder = null, OszPath = "" });
+                }
+
+                AppLog.Warn("lazer database write refused: " + outcome.Message);
+                _dialogs.ShowInfo("Create Map",
+                    "osu!beatsnap could not add the difficulty to osu!lazer directly:\n" + outcome.Message +
+                    "\n\nUsing osu!lazer's \"Edit externally\" instead.");
+                return (false, null);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is Core.Beatmaps.BeatmapParseException)
+            {
+                AppLog.Error("lazer database write failed", ex);
+                _dialogs.ShowInfo("Create Map", "Adding the difficulty to osu!lazer directly failed:\n" + ex.Message + "\n\nUsing osu!lazer's \"Edit externally\" instead.");
+                return (false, null);
+            }
+            finally
+            {
+                try { if (Directory.Exists(work)) Directory.Delete(work, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        private async void FlashCreateMapStatus(string text)
+        {
+            _view.SetCreateMapStatus(text);
+            await Task.Delay(2500);
+            if (!_disposed && _lazerWait == null) _view.SetCreateMapStatus(null);
         }
 
         private bool IsLazerMap(string? osuPath)

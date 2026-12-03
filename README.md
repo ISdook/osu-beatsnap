@@ -22,7 +22,9 @@
 
 Just start osu!lazer and osu!beatsnap, then pick a map in lazer's song select — it loads automatically.
 
-**Create Map** adds the new difficulty to the same set through lazer's editor: a small window asks you to open the map in lazer's editor → **File → Edit externally**; osu!beatsnap then writes the difficulty into that set, and you click **Finish editing and import changes** in lazer.
+**Create Map** adds the new difficulty straight into the same set in osu!lazer — press it and play. osu!beatsnap writes it into lazer's database (`client.realm`) after saving a backup to `%LOCALAPPDATA%\osu-beatsnap\lazer-backups`. If lazer's database is not the exact version osu!beatsnap was tested with, it does not write and falls back to lazer's editor (**File → Edit externally**, then **Finish editing and import changes**).
+
+**Restoring a backup** (only if lazer ever misbehaves after a write): close osu!lazer, open its data folder (`%APPDATA%\osu`, or the custom folder you chose in lazer's settings), rename `client.realm` to `client.realm.broken`, copy the newest `client-*.realm` from `%LOCALAPPDATA%\osu-beatsnap\lazer-backups` there and rename it to `client.realm`.
 
 Something not working? **More! → Open Logs** opens the log folder (`%LOCALAPPDATA%\osu-beatsnap\logs`, crash reports included).
 

@@ -22,7 +22,7 @@ cat > nuget.config <<XML
 XML
 
 # Build every project in the solution (tests + shim/stub projects are reached through ProjectReferences).
-PROJECTS=$(find src tests -name '*.csproj' | sort)
+PROJECTS=$(find src tests -name '*.csproj' | grep -v -e LazerDb | sort)   # LazerDb needs NuGet (Realm): CI only
 for p in $PROJECTS; do
   dotnet restore "$p" -p:SandboxStubs=true --verbosity quiet
 done

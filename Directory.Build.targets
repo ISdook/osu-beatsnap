@@ -1,6 +1,6 @@
 <Project>
-  <!-- C# 9/10 records and init-only setters on net48 need this compiler-recognised type. -->
-  <ItemGroup>
+  <!-- C# 9/10 records and init-only setters on net48 / netstandard2.0 need this compiler-recognised type (newer .NET has it). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48' or '$(TargetFramework)' == 'netstandard2.0'">
     <Compile Include="$(MSBuildThisFileDirectory)build\Polyfills.cs" Link="Polyfills.cs" Visible="false" />
   </ItemGroup>
 </Project>

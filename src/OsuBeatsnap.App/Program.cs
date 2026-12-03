@@ -255,6 +255,8 @@ namespace OsuBeatsnap.App
                 new HotkeySound(), dialogs, importer, lazer)
             {
                 LazerAvailable = () => OsuClients.IsLazerRunning() || OsuClients.FindLazerExe() != null,
+                LazerDirectWrite = OsuBeatsnap.App.Lazer.LazerDirectWriter.Available ? OsuBeatsnap.App.Lazer.LazerDirectWriter.Add : null,
+                LazerBackupDirectory = Path.Combine(paths.DataDirectory, "lazer-backups"),
             };
         }
 

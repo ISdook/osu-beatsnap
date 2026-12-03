@@ -82,7 +82,7 @@ jobs:
 
       # ---- release: v<version from version.txt>; the portable exe is the only file attached ----
       - name: Release version
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         run: |
           $version = (Select-String -Path src/OsuBeatsnap.App/version.txt -Pattern 'current version: (.+)').Matches[0].Groups[1].Value.Trim()
@@ -90,7 +90,7 @@ jobs:
           "TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Publish release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
@@ -101,7 +101,7 @@ jobs:
           body_path: docs/release-notes.md
 
       - name: Keep the portable exe as the only download
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

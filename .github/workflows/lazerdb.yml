@@ -1,0 +1,26 @@
+name: lazerdb
+
+# Integration test of the osu!lazer database writer against osu!lazer's own code (ppy.osu.Game from NuGet).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lazer-integration:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build writer + cli
+        run: dotnet build tools/lazerdb-cli/lazerdb-cli.csproj -c Release
+
+      - name: Test against osu!lazer's code
+        run: dotnet test tests/OsuBeatsnap.LazerDb.IntegrationTests/OsuBeatsnap.LazerDb.IntegrationTests.csproj -c Release --logger "console;verbosity=detailed"

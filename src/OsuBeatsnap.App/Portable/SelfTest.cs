@@ -105,6 +105,7 @@ SliderTickRate:1
                 log.AppendLine("     osu!lazer running: " + OsuClients.IsLazerRunning());
                 log.AppendLine("     tosu reachable: " + (new OsuBeatsnap.Core.Lazer.TosuHttpClient().TryRead() != null));
             });
+            Step("osu!lazer database support (Realm)", () => log.AppendLine("     " + OsuBeatsnap.App.Lazer.LazerDirectWriter.SelfTest()));
             Step(".osz import", () =>
             {
                 string osz = Path.Combine(folder, "set.osz");
