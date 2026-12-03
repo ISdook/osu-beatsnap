@@ -16,7 +16,6 @@ namespace OsuBeatsnap.App.Theme
         private const int WM_SETICON = 0x0080;
         private const int ICON_SMALL = 0;
         private const int ICON_BIG = 1;
-        private const int ICON_SMALL2 = 2;
         private const int IMAGE_ICON = 1;
         private const int LR_DEFAULTCOLOR = 0;
         private const int SM_CXICON = 11, SM_CYICON = 12, SM_CXSMICON = 49, SM_CYSMICON = 50;
@@ -43,7 +42,6 @@ namespace OsuBeatsnap.App.Theme
                 }
                 SendMessage(hwnd, WM_SETICON, (IntPtr)ICON_BIG, _big);
                 SendMessage(hwnd, WM_SETICON, (IntPtr)ICON_SMALL, _small);
-                SendMessage(hwnd, WM_SETICON, (IntPtr)ICON_SMALL2, _small);
                 // the window class icon too: the taskbar falls back to it for windows without a caption
                 if (IntPtr.Size == 8)
                 {
