@@ -464,4 +464,46 @@ public class OszBeatmapExporterTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => exporter.ExportAsync(request, CancellationToken.None));
         Assert.Empty(LeftoverWorkDirs());
     }
+
+    // ---- maps outside the Songs folder (osu!lazer, opened .osz/.osu files) ---------------------------------------------
+
+    [Fact]
+    public async Task OutsideTheSongsFolder_OnlyTheNewDifficultyIsExported_WithoutOnlineIds()
+    {
+        string lazerDir = Path.Combine(_root, "lazer", "0123abcd");
+        Directory.CreateDirectory(lazerDir);
+        string original = TestMaps.WriteMap(lazerDir, "Some Artist - Test Song Remix (Mapper) [Insane].osu", TestMaps.Standard());
+        TestMaps.WriteMap(lazerDir, "other diff.osu", TestMaps.Standard(version: "Hard"));
+        File.WriteAllBytes(Path.Combine(lazerDir, "audio.mp3"), new byte[] { 1, 2, 3 });
+        File.WriteAllBytes(Path.Combine(lazerDir, "bg, name.jpg"), new byte[] { 0xFF, 0xD8, 7 });
+
+        var launcher = new FakeLauncher();
+        var parser = new OsuBeatmapParser();
+        var exporter = new OszBeatmapExporter(parser, new FakeAudio(), launcher, () => _songs, _temp);
+        var controller = new BeatmapEditorController(parser, new FixedStars(), exporter);
+        controller.LoadBeatmap(original);
+        controller.ApplyBpmMultiplier(1.1m);
+        var result = await controller.GenerateBeatmapAsync();
+
+        var names = launcher.EntryNamesAtLaunch;
+        Assert.Equal(new[] { "audio 1.100x.mp3", "audio.mp3", "bg, name.jpg", ExpectedOsuName }.OrderBy(n => n, StringComparer.Ordinal).ToArray(), names.OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        var exported = ParseEntry(launcher, ExpectedOsuName);
+        Assert.Equal(0, exported.BeatmapID);
+        Assert.Equal(-1, exported.BeatmapSetID);              // osu!lazer would otherwise replace (delete) the original set
+        Assert.Equal("Some Artist", exported.Artist);
+        Assert.False(File.Exists(Path.Combine(_songs, Mp3ManifestStore.FileName)));
+        Assert.Equal(1, controller.OriginalBeatmap!.BeatmapID == 123 ? 1 : 0); // the loaded original keeps its ids
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task InsideTheSongsFolder_TheOnlineIdsAreKept()
+    {
+        var rig = CreateRig();
+        rig.Controller.ApplyBpmMultiplier(1.1m);
+        await rig.Controller.GenerateBeatmapAsync();
+        var exported = ParseEntry(rig.Launcher, ExpectedOsuName);
+        Assert.Equal(123, exported.BeatmapID);
+        Assert.Equal(456, exported.BeatmapSetID);
+    }
 }

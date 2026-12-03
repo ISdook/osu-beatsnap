@@ -14,7 +14,7 @@ namespace OsuBeatsnap.App.Theme
         public static readonly Color ExtrasBg = Color.FromArgb(31, 29, 44);        // #1F1D2C More! drawer
         public static readonly Color TextBoxBg = Color.FromArgb(36, 24, 38);       // #241826 editable boxes at runtime
         public static readonly Color TextBoxBgDesigner = Color.FromArgb(23, 16, 25); // #171019 designer-time value
-        public static readonly Color DisabledInputBg = Color.FromArgb(160, 160, 160); // SystemColors.ControlDark (Win10)
+        public static readonly Color DisabledInputBg = Color.FromArgb(31, 29, 44);    // #1F1D2C empty value boxes (no map loaded)
         public static readonly Color Disabled = Color.FromArgb(136, 134, 144);     // #888690
 
         // Text

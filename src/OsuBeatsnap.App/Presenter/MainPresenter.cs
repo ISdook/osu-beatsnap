@@ -10,6 +10,7 @@ using OsuBeatsnap.Core.Editor;
 using OsuBeatsnap.Core.Export;
 using OsuBeatsnap.Core.Hotkeys;
 using OsuBeatsnap.Core.Import;
+using OsuBeatsnap.Core.Lazer;
 using OsuBeatsnap.Core.Models;
 using OsuBeatsnap.Core.Persistence;
 using OsuBeatsnap.Platform.Windows.Hotkeys;
@@ -37,14 +38,17 @@ namespace OsuBeatsnap.App.Presenter
         private readonly IHotkeySound _sound;
         private readonly IAppDialogs _dialogs;
         private readonly MapFileImporter? _importer;
+        private readonly LazerWatcher? _lazer;
+        private bool _stableMapSelect, _lazerMapSelect;
         private readonly Timer _pollTimer = new Timer { Interval = PollIntervalMs };
         private bool _started, _disposed;
 
         public MainPresenter(MainForm view, BeatmapEditorController controller, CreateMapWorkflow workflow, AppSettings settings,
             ISettingsStore settingsStore, IPresetStore presetStore, VersionConfigStore versionStore, OsuWatcher watcher,
-            IGlobalHotkeyManager hotkeys, IHotkeySound sound, IAppDialogs dialogs, MapFileImporter? importer = null)
+            IGlobalHotkeyManager hotkeys, IHotkeySound sound, IAppDialogs dialogs, MapFileImporter? importer = null, LazerWatcher? lazer = null)
         {
             _importer = importer;
+            _lazer = lazer;
             _view = view; _controller = controller; _workflow = workflow; _settings = settings; _settingsStore = settingsStore;
             _presetStore = presetStore; _versionStore = versionStore; _watcher = watcher; _hotkeys = hotkeys; _sound = sound; _dialogs = dialogs;
         }
@@ -102,12 +106,40 @@ namespace OsuBeatsnap.App.Presenter
 
             // ---- osu! watcher / hotkeys ---------------------------------------------------------------------------
             _watcher.ExecutableDetected += OnOsuExecutableDetected;
-            _watcher.MapSelectScreenChanged += on => _hotkeys.Enabled = on;
+            _watcher.MapSelectScreenChanged += on => { _stableMapSelect = on; UpdateHotkeyHook(); };
             _watcher.BeatmapSelected += path => FireAndForget(_controller.RequestBeatmapLoad(path));
             _hotkeys.HotkeyPressed += OnHotkey;
 
+            // ---- osu!lazer (through tosu) -------------------------------------------------------------------------
+            if (_lazer != null)
+            {
+                _lazer.StatusChanged += OnLazerStatusChanged;
+                _lazer.MapSelectScreenChanged += on => { _lazerMapSelect = on; UpdateHotkeyHook(); };
+                _lazer.BeatmapSelected += path => FireAndForget(_controller.RequestBeatmapLoad(path));
+                _controller.StateChanged += () => _lazer.Paused = _controller.State == EditorState.GeneratingBeatmap;
+                _lazer.Start();
+            }
+
             _pollTimer.Tick += (s, e) => PollOnce();
             _pollTimer.Start();
+        }
+
+        private void UpdateHotkeyHook() => _hotkeys.Enabled = _stableMapSelect || _lazerMapSelect;
+
+        private void OnLazerStatusChanged(LazerStatus status)
+        {
+            switch (status)
+            {
+                case LazerStatus.NoTosu:
+                    _view.SetNoMapHint("osu!lazer detected", "start tosu to follow lazer's song select, or drop a .osz here");
+                    break;
+                case LazerStatus.Following:
+                    _view.SetNoMapHint("Select a map in osu!lazer", "following lazer's song select through tosu");
+                    break;
+                default:
+                    _view.SetNoMapHint(MainForm.DefaultHintTitle, MainForm.DefaultHintText);
+                    break;
+            }
         }
 
         /// <summary>One watcher poll (the 20 ms timer calls this; tests call it directly).</summary>
@@ -291,6 +323,7 @@ namespace OsuBeatsnap.App.Presenter
             _pollTimer.Dispose();
             _hotkeys.Dispose();
             _watcher.Dispose();
+            _lazer?.Dispose();
             _controller.Dispose();
             (_sound as IDisposable)?.Dispose();
         }

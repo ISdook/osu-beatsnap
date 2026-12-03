@@ -63,6 +63,16 @@ jobs:
           $extra = Get-ChildItem $dir -File | Where-Object { $_.Name -ne 'osu-beatsnap.exe' -and $_.Name -ne 'demo.png' }
           if ($extra) { throw "the exe wrote files next to itself: $($extra.Name -join ', ')" }
 
+      - name: Windows screenshots (printed as base64 for review)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'portable-check'
+          foreach ($state in 'notready', 'ready') {
+            $png = "$dir\shot-$state.png"
+            Start-Process -FilePath "$dir\osu-beatsnap.exe" -ArgumentList '--state', $state, '--screenshot', $png -Wait | Out-Null
+            if (Test-Path $png) { "SHOT-$state-BEGIN"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)); "SHOT-$state-END" }
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: osu-beatsnap-portable

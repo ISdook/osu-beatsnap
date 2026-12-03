@@ -41,6 +41,16 @@ namespace OsuBeatsnap.App.Controls
         public bool DisabledLook { get => _disabled; set { _disabled = value; Invalidate(); } }
         public string? ErrorMessage { get => _errorMessage; set { _errorMessage = value; Invalidate(); } }
 
+        private string? _hintTitle, _hintText;
+
+        /// <summary>Centered two-line hint shown while no beatmap is loaded (e.g. "Select a map in osu!").</summary>
+        public void SetHint(string? title, string? text)
+        {
+            if (_hintTitle == title && _hintText == text) return;
+            _hintTitle = title; _hintText = text;
+            Invalidate();
+        }
+
         /// <summary>Target star rating; the displayed number eases toward it (exponential, factor 0.4 per 33 ms).</summary>
         public float Stars
         {
@@ -126,6 +136,19 @@ namespace OsuBeatsnap.App.Controls
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 using (var br = new SolidBrush(ThemeColors.Salmon))
                     g.DrawString(_errorMessage, ThemeFonts.Segoe(20.8f, FontStyle.Bold, GraphicsUnit.Pixel), br, new RectangleF(0, 0, width, height), sf);
+                return;
+            }
+
+            // ---- no beatmap: hint ----------------------------------------------------------------------------
+            if (string.IsNullOrEmpty(_title) && string.IsNullOrEmpty(_artist) && !string.IsNullOrEmpty(_hintTitle))
+            {
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Far })
+                using (var title = new SolidBrush(ThemeColors.PaleBlue))
+                    g.DrawString(_hintTitle, ThemeFonts.Segoe(16f, FontStyle.Bold, GraphicsUnit.Pixel), title, new RectangleF(8, 0, width - 16, height / 2f + 2), sf);
+                if (!string.IsNullOrEmpty(_hintText))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
+                    using (var text = new SolidBrush(ThemeColors.Disabled))
+                        g.DrawString(_hintText, ThemeFonts.Segoe(12f, FontStyle.Regular, GraphicsUnit.Pixel), text, new RectangleF(8, height / 2f + 6, width - 16, height / 2f - 6), sf);
                 return;
             }
 

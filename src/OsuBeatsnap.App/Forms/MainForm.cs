@@ -92,6 +92,7 @@ namespace OsuBeatsnap.App.Forms
             Icon? appIcon = Assets.TryLoadIcon(32);
             if (appIcon != null) Icon = appIcon;
             WireViewEvents();
+            songDisplay.SetHint(DefaultHintTitle, DefaultHintText);
             _formAnimationTimer.Tick += FormAnimationTimer_Tick;
             RearrangeLayout();
             Render(_snapshot);
@@ -420,6 +421,12 @@ namespace OsuBeatsnap.App.Forms
             }
         }
 
+        public const string DefaultHintTitle = "Select a map in osu!";
+        public const string DefaultHintText = "or open / drop a .osz or .osu file";
+
+        /// <summary>Text shown in the empty banner while no beatmap is loaded.</summary>
+        public void SetNoMapHint(string title, string text) => songDisplay.SetHint(title, text);
+
         /// <summary>Raises <see cref="OpenMapFileRequested"/> as if the user had chosen <paramref name="path"/> (command line, tests).</summary>
         public void RequestOpenMapFile(string path)
         {
@@ -538,12 +545,12 @@ namespace OsuBeatsnap.App.Forms
             bpmMultiplierTextBox.ForeColor = ready ? ThemeColors.TextBoxFg : ThemeColors.ReadOnlyFg;
             SetText(bpmMultiplierTextBox, ready ? s.BpmRate.ToString("0.00", CultureInfo.InvariantCulture) : "");
 
-            originalBpmTextBox.BackColor = ready ? ThemeColors.ReadOnlyBg : ThemeColors.Disabled;
+            originalBpmTextBox.BackColor = ready ? ThemeColors.ReadOnlyBg : ThemeColors.DisabledInputBg;
             originalBpmTextBox.ForeColor = ThemeColors.TextBoxFg;
             SetText(originalBpmTextBox, ready ? Math.Round(s.OldBpm).ToString("0", CultureInfo.InvariantCulture) : "");
 
             newBpmTextBox.ReadOnly = !ready;
-            newBpmTextBox.BackColor = ready ? ThemeColors.TextBoxBg : ThemeColors.Disabled;
+            newBpmTextBox.BackColor = ready ? ThemeColors.TextBoxBg : ThemeColors.DisabledInputBg;
             Color newBpmColor = ThemeColors.TextBoxFg;
             if (s.NewBpm > s.OldBpm + 0.001m) newBpmColor = ThemeColors.AccentRed;
             else if (s.NewBpm < s.OldBpm - 0.001m) newBpmColor = ThemeColors.Easier;

@@ -16,6 +16,7 @@ using OsuBeatsnap.Core.Detection;
 using OsuBeatsnap.Core.Editor;
 using OsuBeatsnap.Core.Export;
 using OsuBeatsnap.Core.Import;
+using OsuBeatsnap.Core.Lazer;
 using OsuBeatsnap.Core.Models;
 using OsuBeatsnap.Core.Persistence;
 using OsuBeatsnap.Core.StarRating;
@@ -176,8 +177,14 @@ namespace OsuBeatsnap.App
             try { importer.CleanUp(TimeSpan.FromDays(7)); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
 
+            // osu!lazer: its selection is read through tosu (http://127.0.0.1:24050) and copied out of lazer's hashed file store
+            var stager = new LazerMapStager(parser, Path.Combine(paths.DataDirectory, "lazer"));
+            try { stager.CleanUp(TimeSpan.FromDays(14)); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+            var lazer = new LazerWatcher(new TosuHttpClient(), stager, OsuClients.IsLazerRunning, dispatcher);
+
             return new MainPresenter(form, controller, workflow, settings, settingsStore, presetStore, versionStore, watcher, hotkeys,
-                new HotkeySound(), dialogs, importer);
+                new HotkeySound(), dialogs, importer, lazer);
         }
 
         private static void ApplyDemo(MainForm form, LaunchOptions options)

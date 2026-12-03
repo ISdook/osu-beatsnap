@@ -100,6 +100,11 @@ SliderTickRate:1
                 using (var probe = new OsuMemoryProbe())
                     log.AppendLine("     osu! stable running: " + (probe.FindProcess() != null));
             });
+            Step("osu!lazer detection + tosu client", () =>
+            {
+                log.AppendLine("     osu!lazer running: " + OsuClients.IsLazerRunning());
+                log.AppendLine("     tosu reachable: " + (new OsuBeatsnap.Core.Lazer.TosuHttpClient().TryRead() != null));
+            });
             Step(".osz import", () =>
             {
                 string osz = Path.Combine(folder, "set.osz");

@@ -117,6 +117,24 @@ public sealed class BeatmapDocument
     public int BeatmapID => (int)ReadDecimal(Working.Metadata, "BeatmapID", 0m);
     public int BeatmapSetID => (int)ReadDecimal(Working.Metadata, "BeatmapSetID", -1m);
 
+    /// <summary>
+    /// Makes the difficulty a stand-alone, unsubmitted map (BeatmapID 0, BeatmapSetID -1). osu!lazer marks an existing set for
+    /// deletion when it imports an archive whose first .osu carries the same BeatmapSetID, so maps sent to lazer must not keep it.
+    /// </summary>
+    public void DetachOnlineIds()
+    {
+        SetMetadataValue("BeatmapID", "0");
+        SetMetadataValue("BeatmapSetID", "-1");
+    }
+
+    private void SetMetadataValue(string key, string value)
+    {
+        int index = Working.Metadata.FindIndex(l => string.Equals(l.Key, key, StringComparison.OrdinalIgnoreCase));
+        var line = new KeyValueLine(key, value, key + ":" + value);
+        if (index >= 0) Working.Metadata[index] = line;
+        else Working.Metadata.Add(line);
+    }
+
     public GameMode Mode
     {
         get

@@ -74,6 +74,10 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
         bool preDt = (hasAr && source.ApproachRate > 10m) || source.OverallDifficulty > 10m;
         BeatmapDocument export = source.Clone();
         BeatmapMutator.ModifyMetadata(export, source, original, preDt, request.ChangePitch);
+        // Outside the osu! stable Songs folder (osu!lazer maps, opened .osz/.osu files) the new difficulty is exported on its own:
+        // other .osu files and the original BeatmapSetID would make lazer replace (delete) the existing set on import.
+        bool standalone = !IsInsideSongsFolder(songDir);
+        if (standalone) export.DetachOnlineIds();
         if (preDt)
         {
             // the player adds DoubleTime (1.5x) on top, so the map and its audio are made 1.5x slower than asked for
@@ -121,7 +125,7 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
             }
 
             osz = PrepareOszPath(songDir);
-            BuildOsz(osz, songDir, tempOsu, osuName, tempAudio, audioName, ct);
+            BuildOsz(osz, songDir, tempOsu, osuName, tempAudio, audioName, standalone, ct);
 
             _launcher.Open(osz);
 
@@ -170,7 +174,7 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
     /// One pass: every file of the beatmap folder except the ones being (re)generated, then the new .osu and the new audio.
     /// Skipping instead of "update the archive afterwards" is what avoids a duplicate entry when the same settings are generated twice.
     /// </summary>
-    private static void BuildOsz(string oszPath, string songDir, string tempOsu, string osuName, string? tempAudio, string audioName, CancellationToken ct)
+    private static void BuildOsz(string oszPath, string songDir, string tempOsu, string osuName, string? tempAudio, string audioName, bool onlyNewDifficulty, CancellationToken ct)
     {
         var replaced = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Normalize(osuName) };
         if (tempAudio != null) replaced.Add(Normalize(audioName));
@@ -185,6 +189,7 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
                 string entryName = Normalize(file.Substring(root.Length));
                 if (replaced.Contains(entryName)) continue;
                 if (string.Equals(Path.GetExtension(file), ".osz", StringComparison.OrdinalIgnoreCase)) continue;
+                if (onlyNewDifficulty && string.Equals(Path.GetExtension(file), ".osu", StringComparison.OrdinalIgnoreCase)) continue;
                 AddFile(zip, file, entryName);
             }
             AddFile(zip, tempOsu, Normalize(osuName));
@@ -204,13 +209,24 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
             input.CopyTo(output);
     }
 
+    private bool IsInsideSongsFolder(string folder)
+    {
+        string songs = _songsFolder();
+        if (string.IsNullOrWhiteSpace(songs)) return false;
+        try
+        {
+            string root = Path.GetFullPath(songs).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            return (Path.GetFullPath(folder).TrimEnd('\\', '/') + Path.DirectorySeparatorChar).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { return false; }
+    }
+
     private void RecordInManifest(string songDir, string? audioNameIfGenerated, string osuPath)
     {
         string songs = _songsFolder();
         if (audioNameIfGenerated == null || string.IsNullOrWhiteSpace(songs) || !Directory.Exists(songs)) return;
-        // maps opened from a file (e.g. an osu!lazer export) live outside the Songs folder: their mp3s are not tracked there
-        string root = Path.GetFullPath(songs).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
-        if (!(Path.GetFullPath(songDir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar).StartsWith(root, StringComparison.OrdinalIgnoreCase)) return;
+        // maps opened from a file or from osu!lazer live outside the Songs folder: their mp3s are not tracked there
+        if (!IsInsideSongsFolder(songDir)) return;
         try
         {
             var store = new Mp3ManifestStore(songs);
