@@ -83,7 +83,9 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
         // Outside the osu! stable Songs folder (osu!lazer maps, opened .osz/.osu files) the new difficulty is exported on its own:
         // other .osu files and the original BeatmapSetID would make lazer replace (delete) the existing set on import.
         bool standalone = !IsInsideSongsFolder(songDir);
-        if (standalone) export.DetachOnlineIds();
+        string? targetFolder = string.IsNullOrWhiteSpace(request.TargetFolder) ? null : request.TargetFolder;
+        if (targetFolder != null) export.ClearBeatmapId();   // joins the existing set in osu!lazer
+        else if (standalone) export.DetachOnlineIds();
         if (preDt)
         {
             // the player adds DoubleTime (1.5x) on top, so the map and its audio are made 1.5x slower than asked for
@@ -110,6 +112,9 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
         string exportAudioInFolder = Path.Combine(songDir, audioName);
         bool needsNewAudio = BeatmapMutator.NeedsNewAudio(rate, preDt);
         bool generateAudio = needsNewAudio && !File.Exists(exportAudioInFolder); // reuse an earlier run's file
+
+        if (targetFolder != null)
+            return await ExportIntoFolderAsync(export, original, songDir, targetFolder, osuName, audioName, needsNewAudio, preDt, rate, request, ct).ConfigureAwait(false);
 
         // ---- everything below leaves no temp files behind on failure -------------------------------------------------
         Directory.CreateDirectory(_tempRoot);
@@ -144,6 +149,44 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
         finally
         {
             if (osz != null) TryDelete(osz);
+            TryDeleteDirectory(work);
+        }
+    }
+
+    /// <summary>
+    /// osu!lazer "Edit externally": the set is mounted as a plain folder; adding the .osu (and its audio) there and letting the user
+    /// click "Finish editing and import changes" makes lazer re-import the set as an update, i.e. with the new difficulty inside it.
+    /// </summary>
+    private async Task<BeatmapExportResult> ExportIntoFolderAsync(BeatmapDocument export, BeatmapDocument original, string songDir, string targetFolder,
+        string osuName, string audioName, bool needsNewAudio, bool preDt, decimal rate, BeatmapExportRequest request, CancellationToken ct)
+    {
+        if (!Directory.Exists(targetFolder)) throw new DirectoryNotFoundException("osu!lazer's edit folder is gone (was editing finished already?): " + targetFolder);
+        string targetAudio = Path.Combine(targetFolder, audioName);
+        bool generateAudio = needsNewAudio && !File.Exists(targetAudio);
+
+        Directory.CreateDirectory(_tempRoot);
+        string work = Path.Combine(_tempRoot, "run-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        try
+        {
+            string tempOsu = Path.Combine(work, osuName);
+            _parser.WriteFile(export, tempOsu);
+            ct.ThrowIfCancellationRequested();
+
+            if (generateAudio)
+            {
+                string tempAudio = Path.Combine(work, "audio.mp3");
+                string inputAudio = File.Exists(Path.Combine(targetFolder, original.AudioFilename))
+                    ? Path.Combine(targetFolder, original.AudioFilename)
+                    : Path.Combine(songDir, original.AudioFilename);
+                await _audio.GenerateAsync(new AudioGenerationRequest(inputAudio, tempAudio, rate, preDt, request.ChangePitch, request.HighQualityMp3), ct).ConfigureAwait(false);
+                File.Copy(tempAudio, targetAudio, overwrite: true);
+            }
+            File.Copy(tempOsu, Path.Combine(targetFolder, osuName), overwrite: true);
+            return new BeatmapExportResult("", osuName, audioName, generateAudio, preDt) { TargetFolder = targetFolder };
+        }
+        finally
+        {
             TryDeleteDirectory(work);
         }
     }

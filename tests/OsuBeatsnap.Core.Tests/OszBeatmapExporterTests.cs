@@ -506,4 +506,28 @@ public class OszBeatmapExporterTests : IDisposable
         Assert.Equal(123, exported.BeatmapID);
         Assert.Equal(456, exported.BeatmapSetID);
     }
+
+    [Fact]
+    public async Task TargetFolder_WritesTheDifficultyIntoLazersEditFolder_KeepingTheSetId()
+    {
+        string mount = Path.Combine(_root, "lazer-edit", new string('d', 64));
+        Directory.CreateDirectory(mount);
+        File.Copy(_originalPath, Path.Combine(mount, Path.GetFileName(_originalPath)));
+        File.WriteAllBytes(Path.Combine(mount, "audio.mp3"), new byte[] { 1, 2, 3 });
+
+        var rig = CreateRig();
+        rig.Controller.ApplyBpmMultiplier(1.1m);
+        rig.Controller.ExportTargetFolder = mount;
+        var result = await rig.Controller.GenerateBeatmapAsync();
+
+        Assert.Empty(rig.Launcher.Opened);                                 // nothing is opened: lazer imports the folder itself
+        Assert.Equal(mount, result.TargetFolder);
+        Assert.Equal(Path.Combine(mount, "audio.mp3"), rig.Audio.Requests.Single().InputPath);
+        Assert.Equal(new byte[] { 42, 42, 42 }, File.ReadAllBytes(Path.Combine(mount, "audio 1.100x.mp3")));
+        var written = new OsuBeatmapParser().ParseFile(Path.Combine(mount, ExpectedOsuName));
+        Assert.Equal(0, written.BeatmapID);                                // a new difficulty has no online id
+        Assert.Equal(456, written.BeatmapSetID);                           // but stays in the set
+        Assert.Null(rig.Controller.ExportTargetFolder);                    // used for one export only
+        Assert.Empty(LeftoverWorkDirs());
+    }
 }

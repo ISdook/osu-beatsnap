@@ -199,3 +199,53 @@ public class LazerTests : IDisposable
         Assert.Equal("Some Artist", back.Artist);
     }
 }
+
+public class LazerEditFolderTests : IDisposable
+{
+    private readonly string _dir = TestMaps.TempDir();
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, true); } catch (IOException) { }
+    }
+
+    private string Mount(string name, params (string File, string Text)[] files)
+    {
+        string dir = Path.Combine(_dir, "temp", name);
+        Directory.CreateDirectory(dir);
+        foreach (var (file, text) in files) File.WriteAllText(Path.Combine(dir, file), text);
+        return dir;
+    }
+
+    [Fact]
+    public void Find_MatchesTheMountedSetByTheMapsMd5()
+    {
+        string map = TestMaps.Standard(version: "Hard");
+        string mounted = Mount(new string('a', 64), ("a.osu", TestMaps.Standard(version: "Easy")), ("b.osu", map));
+        Mount(new string('b', 64), ("x.osu", TestMaps.Standard(version: "Other")));
+        Mount("not-a-set-hash", ("b.osu", map));
+
+        string md5 = LazerEditMounts.Md5(Path.Combine(mounted, "b.osu"));
+        Assert.Equal(mounted, LazerEditMounts.Find(md5, Path.Combine(_dir, "temp")));
+        Assert.Null(LazerEditMounts.Find("0123456789abcdef0123456789abcdef", Path.Combine(_dir, "temp")));
+        Assert.Null(LazerEditMounts.Find("", Path.Combine(_dir, "temp")));
+    }
+
+    [Fact]
+    public void Find_IgnoresOldFolders()
+    {
+        string map = TestMaps.Standard();
+        string mounted = Mount(new string('c', 64), ("m.osu", map));
+        Directory.SetLastWriteTimeUtc(mounted, DateTime.UtcNow.AddDays(-2));
+        Assert.Null(LazerEditMounts.Find(LazerEditMounts.Md5(Path.Combine(mounted, "m.osu")), Path.Combine(_dir, "temp")));
+    }
+
+    [Fact]
+    public void Stager_ChecksumOf_OnlyForItsOwnMaps()
+    {
+        var stager = new LazerMapStager(new OsuBeatmapParser(), Path.Combine(_dir, "staged"));
+        Assert.Equal("c0ffee", stager.ChecksumOf(Path.Combine(_dir, "staged", "c0ffee", "map.osu")));
+        Assert.Null(stager.ChecksumOf(Path.Combine(_dir, "Songs", "set", "map.osu")));
+        Assert.Null(stager.ChecksumOf(null));
+    }
+}

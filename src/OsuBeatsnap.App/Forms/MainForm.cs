@@ -435,6 +435,15 @@ namespace OsuBeatsnap.App.Forms
             updateButton.FlatAppearance.MouseOverBackColor = highlight ? ThemeColors.Pink : ThemeColors.UpdateIdleHover;
         }
 
+        private string? _createMapStatus;
+
+        /// <summary>Temporary text on the Create Map button (e.g. while waiting for osu!lazer); null restores it.</summary>
+        public void SetCreateMapStatus(string? text)
+        {
+            _createMapStatus = text;
+            Render(_snapshot);
+        }
+
         public const string DefaultHintTitle = "Select a map in osu!";
         public const string DefaultHintText = "or open / drop a .osz or .osu file";
 
@@ -608,8 +617,8 @@ namespace OsuBeatsnap.App.Forms
             bool canAct = s.State == EditorState.Ready && s.NewMapIsDifferent;
             StyleActionButton(resetButton, canAct, ThemeColors.ResetBlue);
             StyleActionButton(generateMapButton, canAct, ThemeColors.AccentPink2);
-            generateMapButton.Text = generating ? "Working..." : "Create Map";
-            generateMapButton.Subtext = "Ctrl+Shift+" + s.CreateMapHotkeyText;
+            generateMapButton.Text = generating ? "Working..." : (_createMapStatus ?? "Create Map");
+            generateMapButton.Subtext = _createMapStatus != null ? "click to stop waiting" : "Ctrl+Shift+" + s.CreateMapHotkeyText;
             generateMapButton.SubtextColor = canAct ? ThemeColors.Plum : ThemeColors.Disabled;
             generateMapButton.Invalidate();
             resetButton.Invalidate();

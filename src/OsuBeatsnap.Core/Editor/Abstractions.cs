@@ -22,14 +22,21 @@ public interface ISettingsStore
 }
 
 /// <summary>Everything the exporter needs; the beatmaps are private clones the exporter may mutate freely.</summary>
+/// <param name="TargetFolder">When set, the new difficulty (and its audio) is written straight into this folder (osu!lazer's
+/// "Edit externally" folder of the set) instead of being packed into an .osz and opened.</param>
 public sealed record BeatmapExportRequest(
     BeatmapDocument NewBeatmap,
     BeatmapDocument OriginalBeatmap,
     bool NoSpinners,
     bool ChangePitch,
-    bool HighQualityMp3);
+    bool HighQualityMp3,
+    string? TargetFolder = null);
 
-public sealed record BeatmapExportResult(string OszPath, string OsuFileName, string AudioFilename, bool AudioGenerated, bool PreDoubleTime);
+public sealed record BeatmapExportResult(string OszPath, string OsuFileName, string AudioFilename, bool AudioGenerated, bool PreDoubleTime)
+{
+    /// <summary>Set when the difficulty was written into osu!lazer's "Edit externally" folder instead of an .osz.</summary>
+    public string? TargetFolder { get; init; }
+}
 
 /// <summary>Produces the .osz (new .osu + audio) and hands it to osu! (implemented in Phase 3).</summary>
 public interface IBeatmapExporter

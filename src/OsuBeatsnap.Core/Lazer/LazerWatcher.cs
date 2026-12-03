@@ -63,6 +63,9 @@ public sealed class LazerWatcher : IDisposable
 
     public LazerStatus Status => _status;
 
+    /// <summary>lazer checksum of a map this watcher loaded, or null (map from osu! stable / a file).</summary>
+    public string? ChecksumOf(string? osuPath) => _stager.ChecksumOf(osuPath);
+
     /// <summary>While true (a map is being generated) selections are not reported; the next one after resuming is.</summary>
     public bool Paused { get => _paused; set => _paused = value; }
 

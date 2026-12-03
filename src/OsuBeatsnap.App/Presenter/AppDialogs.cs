@@ -9,6 +9,9 @@ namespace OsuBeatsnap.App.Presenter
     internal interface IAppDialogs : IUserNotifier
     {
         void ShowInfo(string title, string message);
+
+        /// <summary>How a difficulty for an osu!lazer map should be delivered (same set via "Edit externally", or its own set).</summary>
+        Forms.LazerTargetChoice AskLazerTarget();
     }
 
     internal sealed class MessageBoxDialogs : IAppDialogs
@@ -27,6 +30,15 @@ namespace OsuBeatsnap.App.Presenter
         public void ShowError(string title, string message) => Show(title, message, MessageBoxIcon.Error);
 
         public void ShowInfo(string title, string message) => Show(title, message, MessageBoxIcon.Information);
+
+        public Forms.LazerTargetChoice AskLazerTarget()
+        {
+            using (var form = new Forms.LazerTargetForm())
+            {
+                var result = _owner != null ? form.ShowDialog(_owner) : form.ShowDialog();
+                return result == DialogResult.OK ? form.Choice : Forms.LazerTargetChoice.Cancel;
+            }
+        }
 
         private void Show(string title, string message, MessageBoxIcon icon)
         {

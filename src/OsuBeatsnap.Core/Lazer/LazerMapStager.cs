@@ -47,6 +47,21 @@ public sealed class LazerMapStager
         return osuTarget;
     }
 
+    /// <summary>The lazer checksum (MD5 of the .osu) of a map staged by this class, or null for any other path.</summary>
+    public string? ChecksumOf(string? osuPath)
+    {
+        if (string.IsNullOrEmpty(osuPath)) return null;
+        try
+        {
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(osuPath));
+            string? parent = folder == null ? null : Path.GetDirectoryName(folder);
+            if (parent == null || !string.Equals(parent.TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(Root).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                return null;
+            return Path.GetFileName(folder);
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { return null; }
+    }
+
     /// <summary>Removes staged maps that were not used for <paramref name="maxAge"/> (best effort).</summary>
     public void CleanUp(TimeSpan maxAge)
     {

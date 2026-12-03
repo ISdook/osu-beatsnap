@@ -649,13 +649,18 @@ public sealed class BeatmapEditorController : IDisposable
     /// Exports the current map. The state ALWAYS returns to Ready (original bug: an exception left the UI stuck in
     /// "Working..."); the exception, if any, is rethrown to the caller after the state has been restored.
     /// </summary>
+    /// <summary>Folder the next export writes into directly (osu!lazer "Edit externally"); cleared by that export.</summary>
+    public string? ExportTargetFolder { get; set; }
+
     public async Task<BeatmapExportResult> GenerateBeatmapAsync()
     {
         if (_exporter == null) throw new InvalidOperationException("no exporter configured");
         if (!Active) throw new InvalidOperationException("no beatmap is loaded");
         if (State == EditorState.GeneratingBeatmap) throw new InvalidOperationException("a map is already being generated");
 
-        var request = new BeatmapExportRequest(_new!.Clone(), _original!, NoSpinners, ChangePitch, HighQualityMp3s);
+        string? target = ExportTargetFolder;
+        ExportTargetFolder = null; // one export only
+        var request = new BeatmapExportRequest(_new!.Clone(), _original!, NoSpinners, ChangePitch, HighQualityMp3s, target);
         SetState(EditorState.GeneratingBeatmap);
         try
         {

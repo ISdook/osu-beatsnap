@@ -127,6 +127,9 @@ public sealed class BeatmapDocument
         SetMetadataValue("BeatmapSetID", "-1");
     }
 
+    /// <summary>A new difficulty inside an existing set: no BeatmapID of its own (it would duplicate the original's), set id kept.</summary>
+    public void ClearBeatmapId() => SetMetadataValue("BeatmapID", "0");
+
     private void SetMetadataValue(string key, string value)
     {
         int index = Working.Metadata.FindIndex(l => string.Equals(l.Key, key, StringComparison.OrdinalIgnoreCase));

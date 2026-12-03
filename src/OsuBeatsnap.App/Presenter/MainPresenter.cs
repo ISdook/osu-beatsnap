@@ -156,14 +156,78 @@ namespace OsuBeatsnap.App.Presenter
         // create map
         // =============================================================================================================
 
+        public static readonly TimeSpan LazerEditWait = TimeSpan.FromMinutes(5);
+        private System.Threading.CancellationTokenSource? _lazerWait;
+
+        /// <summary>Used by tests: where to look for lazer's "Edit externally" folders (default: %TEMP%).</summary>
+        public string? LazerEditRoot { get; set; }
+
         public async Task<BeatmapExportResult?> RunCreateMapAsync()
         {
-            try { return await _workflow.RunAsync(); }
+            if (_lazerWait != null) { _lazerWait.Cancel(); return null; } // second click while waiting: stop waiting
+
+            // a map selected in osu!lazer: add the difficulty to its set through lazer's "Edit externally" when possible
+            string? checksum = _lazer?.ChecksumOf(_controller.OriginalBeatmap?.Filename);
+            if (checksum != null && _controller.State == EditorState.Ready && !_workflow.IsRunning)
+            {
+                string? mount = LazerEditMounts.Find(checksum, LazerEditRoot);
+                if (mount == null)
+                {
+                    switch (_dialogs.AskLazerTarget())
+                    {
+                        case LazerTargetChoice.Cancel:
+                            return null;
+                        case LazerTargetChoice.AddToSet:
+                            mount = await WaitForLazerEditFolderAsync(checksum);
+                            if (mount == null) return null;
+                            break;
+                    }
+                }
+                _controller.ExportTargetFolder = mount;
+            }
+
+            BeatmapExportResult? result;
+            try { result = await _workflow.RunAsync(); }
             catch (Exception ex)
             {
                 // RunAsync reports export failures itself; anything else is a bug, but it must not take the process down
                 _dialogs.ShowError(CreateMapWorkflow.ErrorTitle, CreateMapWorkflow.Describe(ex));
                 return null;
+            }
+            finally
+            {
+                _controller.ExportTargetFolder = null;
+            }
+
+            if (result?.TargetFolder != null)
+                _dialogs.ShowInfo("Added to osu!lazer",
+                    "The new difficulty was added to the set being edited in osu!lazer.\n\n" +
+                    "Switch to osu!lazer and click \"Finish editing and import changes\" - it then appears in the same set.");
+            return result;
+        }
+
+        private async Task<string?> WaitForLazerEditFolderAsync(string checksum)
+        {
+            var cts = new System.Threading.CancellationTokenSource(LazerEditWait);
+            _lazerWait = cts;
+            try
+            {
+                _view.SetCreateMapStatus("Waiting for lazer...");
+                while (!cts.IsCancellationRequested)
+                {
+                    string? mount = await Task.Run(() => LazerEditMounts.Find(checksum, LazerEditRoot));
+                    if (mount != null) return mount;
+                    try { await Task.Delay(1000, cts.Token); }
+                    catch (OperationCanceledException) { break; }
+                }
+                _dialogs.ShowInfo("Create Map", "Stopped waiting for osu!lazer's \"Edit externally\". Nothing was created.");
+                return null;
+            }
+            finally
+            {
+                _lazerWait = null;
+                cts.Dispose();
+                if (!_disposed) _view.SetCreateMapStatus(null);
             }
         }
 

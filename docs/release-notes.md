@@ -4,6 +4,14 @@
 **`osu-beatsnap.exe`** below is the whole app — portable, no installer, nothing to unzip. Put it anywhere and run it.
 Needs Windows 10/11 x64 (with .NET Framework 4.8, already part of Windows). From 1.1.0 on, the small **Update** button in the title bar updates it in place.
 
+### What's new in 1.3.0
+- **New difficulties go into the same set in osu!lazer** (no more duplicate sets). When you press Create Map on a lazer map, osu!beatsnap asks to add it to the set:
+  1. in osu!lazer open the map in the editor → **File → Edit externally**
+  2. osu!beatsnap notices it and writes the new difficulty into that set
+  3. click **Finish editing and import changes** in osu!lazer, and it shows up next to the other difficulties (scores are kept)
+
+  If the edit is already open when you press Create Map, it is added straight away. "Separate set" still works like before.
+
 ### What's new in 1.2.0
 - **tosu is built in.** When osu!lazer is running, osu!beatsnap downloads the official tosu on first use, runs it hidden (no window, no dashboard, no overlay), keeps it up to date and closes it when you close the app. Maps you pick in lazer just load. Your own tosu is used instead if it is already running.
 - **Create Map now goes to osu!lazer.** The new `.osz` is handed to lazer's own exe (instead of whatever Windows opens `.osz` files with, usually osu! stable), so the new difficulty is imported into lazer.

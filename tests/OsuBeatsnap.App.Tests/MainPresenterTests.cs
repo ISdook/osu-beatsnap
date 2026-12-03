@@ -103,6 +103,8 @@ SliderTickRate:1
         public void ShowHighArOdNotice() => HighArOd++;
         public void ShowError(string title, string message) => Errors.Add((title, message));
         public void ShowInfo(string title, string message) => Infos.Add((title, message));
+        public LazerTargetChoice LazerChoice = LazerTargetChoice.SeparateSet;
+        public LazerTargetChoice AskLazerTarget() => LazerChoice;
     }
 
     private sealed class FakeSound : IHotkeySound
