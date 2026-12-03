@@ -131,7 +131,10 @@ namespace OsuBeatsnap.App.Presenter
             switch (status)
             {
                 case LazerStatus.NoTosu:
-                    _view.SetNoMapHint("osu!lazer detected", "start tosu to follow lazer's song select, or drop a .osz here");
+                    _view.SetNoMapHint("osu!lazer detected", "tosu could not be started: drop a .osz here instead");
+                    break;
+                case LazerStatus.StartingTosu:
+                    _view.SetNoMapHint("osu!lazer detected", "connecting to lazer (first time: downloading tosu)...");
                     break;
                 case LazerStatus.Following:
                     _view.SetNoMapHint("Select a map in osu!lazer", "following lazer's song select through tosu");

@@ -22,6 +22,7 @@ using OsuBeatsnap.Core.Models;
 using OsuBeatsnap.Core.Persistence;
 using OsuBeatsnap.Core.StarRating;
 using OsuBeatsnap.Platform.Windows.Detection;
+using OsuBeatsnap.Platform.Windows.Lazer;
 using OsuBeatsnap.Platform.Windows.Hotkeys;
 
 namespace OsuBeatsnap.App
@@ -169,7 +170,7 @@ namespace OsuBeatsnap.App
             var parser = new OsuBeatmapParser();
             var stars = new OppaiStarRatingCalculator(Path.Combine(binaries, "oppai.exe"), parser);
             var audio = new SoundStretchAudioProcessor(Path.Combine(binaries, "soundstretch.exe"));
-            var exporter = new OszBeatmapExporter(parser, audio, new ShellOszLauncher(), () => settings.SongsFolder);
+            var exporter = new OszBeatmapExporter(parser, audio, new OsuClientOszLauncher(), () => settings.SongsFolder);
 
             // the form already exists, so the WinForms synchronization context is installed
             var dispatcher = new SynchronizationContextDispatcher(SynchronizationContext.Current!);
@@ -189,7 +190,10 @@ namespace OsuBeatsnap.App
             var stager = new LazerMapStager(parser, Path.Combine(paths.DataDirectory, "lazer"));
             try { stager.CleanUp(TimeSpan.FromDays(14)); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
-            var lazer = new LazerWatcher(new TosuHttpClient(), stager, OsuClients.IsLazerRunning, dispatcher);
+            // tosu itself: if none answers while lazer runs, the app downloads / updates its own copy and runs it hidden
+            var tosuHost = new TosuHost(new TosuInstaller(Path.Combine(paths.DataDirectory, "tosu")));
+            form.FormClosed += (s, e) => tosuHost.Dispose();
+            var lazer = new LazerWatcher(new TosuHttpClient(), stager, OsuClients.IsLazerRunning, dispatcher, tosuHost.EnsureRunning);
 
             return new MainPresenter(form, controller, workflow, settings, settingsStore, presetStore, versionStore, watcher, hotkeys,
                 new HotkeySound(), dialogs, importer, lazer);

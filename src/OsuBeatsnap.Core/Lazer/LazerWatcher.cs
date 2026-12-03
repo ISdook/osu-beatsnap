@@ -13,6 +13,8 @@ public enum LazerStatus
     NotRunning,
     /// <summary>lazer runs, but tosu (which reads lazer's selection) is not reachable.</summary>
     NoTosu,
+    /// <summary>lazer runs and the app is installing / starting its own copy of tosu.</summary>
+    StartingTosu,
     /// <summary>lazer runs and tosu reports its selection: maps are followed automatically.</summary>
     Following,
 }
@@ -39,9 +41,15 @@ public sealed class LazerWatcher : IDisposable
     private bool _mapSelect;
     private string? _lastChecksum;
     private volatile bool _paused;
+    private readonly Func<bool>? _ensureTosu;
+    private DateTime _nextTosuStart = DateTime.MinValue;
+    public static readonly TimeSpan TosuRetryInterval = TimeSpan.FromSeconds(20);
 
-    public LazerWatcher(ITosuClient tosu, LazerMapStager stager, Func<bool> isLazerRunning, IUiDispatcher ui)
+    /// <param name="ensureTosu">Optional: starts the app's own tosu when none answers (returns true when it is starting / running).
+    /// Called on the watcher's background thread, at most every <see cref="TosuRetryInterval"/>.</param>
+    public LazerWatcher(ITosuClient tosu, LazerMapStager stager, Func<bool> isLazerRunning, IUiDispatcher ui, Func<bool>? ensureTosu = null)
     {
+        _ensureTosu = ensureTosu;
         _tosu = tosu ?? throw new ArgumentNullException(nameof(tosu));
         _stager = stager ?? throw new ArgumentNullException(nameof(stager));
         _isLazerRunning = isLazerRunning ?? throw new ArgumentNullException(nameof(isLazerRunning));
@@ -98,6 +106,18 @@ public sealed class LazerWatcher : IDisposable
         if (snapshot == null || !snapshot.IsLazer)
         {
             SetMapSelect(false);
+            if (snapshot == null && _ensureTosu != null)
+            {
+                if (now >= _nextTosuStart)
+                {
+                    _nextTosuStart = now + TosuRetryInterval;
+                    bool starting;
+                    try { starting = _ensureTosu(); }
+                    catch (Exception ex) when (!(ex is OutOfMemoryException)) { starting = false; }
+                    SetStatus(starting ? LazerStatus.StartingTosu : LazerStatus.NoTosu);
+                }
+                return; // keep "starting" until tosu answers (it needs a few seconds to find lazer)
+            }
             SetStatus(LazerStatus.NoTosu);
             return;
         }

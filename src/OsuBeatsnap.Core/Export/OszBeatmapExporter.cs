@@ -22,6 +22,12 @@ public interface IOszLauncher
     void Open(string oszPath);
 }
 
+/// <summary>A launcher that also wants to know whether the map came from outside the osu! stable Songs folder (lazer / a file).</summary>
+public interface IOszTargetAwareLauncher : IOszLauncher
+{
+    void Open(string oszPath, bool fromOutsideSongsFolder);
+}
+
 public sealed class ShellOszLauncher : IOszLauncher
 {
     public void Open(string oszPath)
@@ -127,7 +133,8 @@ public sealed class OszBeatmapExporter : IBeatmapExporter
             osz = PrepareOszPath(songDir);
             BuildOsz(osz, songDir, tempOsu, osuName, tempAudio, audioName, standalone, ct);
 
-            _launcher.Open(osz);
+            if (_launcher is IOszTargetAwareLauncher aware) aware.Open(osz, standalone);
+            else _launcher.Open(osz);
 
             RecordInManifest(songDir, needsNewAudio ? audioName : null, Path.Combine(songDir, osuName));
             string finished = osz;

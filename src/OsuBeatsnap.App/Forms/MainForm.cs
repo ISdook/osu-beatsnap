@@ -429,10 +429,10 @@ namespace OsuBeatsnap.App.Forms
         {
             updateButton.Text = text;
             updateButton.Enabled = enabled;
-            updateButton.BackColor = highlight ? ThemeColors.AccentPink2 : ThemeColors.TitleBar;
-            updateButton.ForeColor = highlight ? Color.White : ThemeColors.Disabled;
-            updateButton.FlatAppearance.BorderColor = highlight ? ThemeColors.Pink : Color.FromArgb(0x3B, 0x30, 0x4B);
-            updateButton.FlatAppearance.MouseOverBackColor = highlight ? ThemeColors.Pink : Color.FromArgb(0x3B, 0x30, 0x4B);
+            updateButton.BackColor = highlight ? ThemeColors.AccentPink2 : ThemeColors.UpdateIdleBg;
+            updateButton.ForeColor = Color.White;
+            updateButton.FlatAppearance.BorderColor = highlight ? ThemeColors.Pink : ThemeColors.PaleBlue;
+            updateButton.FlatAppearance.MouseOverBackColor = highlight ? ThemeColors.Pink : ThemeColors.UpdateIdleHover;
         }
 
         public const string DefaultHintTitle = "Select a map in osu!";

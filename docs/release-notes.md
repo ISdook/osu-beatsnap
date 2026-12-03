@@ -4,6 +4,12 @@
 **`osu-beatsnap.exe`** below is the whole app — portable, no installer, nothing to unzip. Put it anywhere and run it.
 Needs Windows 10/11 x64 (with .NET Framework 4.8, already part of Windows). From 1.1.0 on, the small **Update** button in the title bar updates it in place.
 
+### What's new in 1.2.0
+- **tosu is built in.** When osu!lazer is running, osu!beatsnap downloads the official tosu on first use, runs it hidden (no window, no dashboard, no overlay), keeps it up to date and closes it when you close the app. Maps you pick in lazer just load. Your own tosu is used instead if it is already running.
+- **Create Map now goes to osu!lazer.** The new `.osz` is handed to lazer's own exe (instead of whatever Windows opens `.osz` files with, usually osu! stable), so the new difficulty is imported into lazer.
+- **Rate box fixed:** the "Rate" label covered the number.
+- **Update button is easier to see.**
+
 ### What's new in 1.1.0
 - **No more lag with osu!lazer running.** lazer's process is also called `osu!`, and the app was scanning it with the osu! stable memory reader 50 times a second. lazer is now recognised and skipped.
 - **Auto-detect in osu!lazer** through [tosu](https://github.com/tosuapp/tosu): while tosu is running, the map you pick in lazer's song select loads automatically.

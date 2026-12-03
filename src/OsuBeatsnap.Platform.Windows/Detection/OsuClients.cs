@@ -24,6 +24,25 @@ namespace OsuBeatsnap.Platform.Windows.Detection
             return null;
         }
 
+        /// <summary>osu!lazer's exe: the running one, else the default install (<c>%LOCALAPPDATA%\osulazer</c>); null when not found.</summary>
+        public static string? FindLazerExe()
+        {
+            foreach (var (_, isLazer, path) in Scan())
+                if (isLazer && !string.IsNullOrEmpty(path) && File.Exists(path)) return path;
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            foreach (string candidate in new[]
+            {
+                Path.Combine(local, "osulazer", "current", "osu!.exe"),   // Velopack install (current releases)
+                Path.Combine(local, "osulazer", "osu!.exe"),              // Squirrel stub (older installs)
+            })
+            {
+                if (File.Exists(candidate)) return candidate;
+            }
+            return null;
+        }
+
+        public static bool IsStableRunning() => FindStable() != null;
+
         public static bool IsLazerRunning()
         {
             foreach (var (_, isLazer, _) in Scan())

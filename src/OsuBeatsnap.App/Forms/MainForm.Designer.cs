@@ -104,19 +104,19 @@ namespace OsuBeatsnap.App.Forms
             updateButton = new Button
             {
                 Text = "Update",
-                Bounds = new Rectangle(250, 5, 82, 20),
+                Bounds = new Rectangle(236, 4, 96, 22),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = ThemeColors.TitleBar,
-                ForeColor = ThemeColors.Disabled,
+                BackColor = ThemeColors.UpdateIdleBg,
+                ForeColor = Color.White,
                 Font = ThemeFonts.Segoe(8.25f, FontStyle.Bold),
                 UseVisualStyleBackColor = false,
                 TabStop = false,
                 Cursor = Cursors.Hand,
             };
             updateButton.FlatAppearance.BorderSize = 1;
-            updateButton.FlatAppearance.BorderColor = Color.FromArgb(0x3B, 0x30, 0x4B);
-            updateButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x3B, 0x30, 0x4B);
-            updateButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(0x2C, 0x22, 0x3A);
+            updateButton.FlatAppearance.BorderColor = ThemeColors.PaleBlue;
+            updateButton.FlatAppearance.MouseOverBackColor = ThemeColors.UpdateIdleHover;
+            updateButton.FlatAppearance.MouseDownBackColor = ThemeColors.UpdateIdleBg;
             titlePanel.Controls.Add(updateButton);
             titlePanel.Controls.Add(minimizeButton);
             titlePanel.Controls.Add(closeButton);
@@ -452,9 +452,12 @@ namespace OsuBeatsnap.App.Forms
                 ForeColor = ThemeColors.PaleBlue,
                 BackColor = ThemeColors.FormBg,
                 Location = new Point(x, y),
-                Size = new Size(74, 20),
+                // ends before the value boxes (x = 89/90): a wider label is painted over them and hides the number
+                Size = new Size(Math.Max(10, BpmValueBoxX - 2 - x), 20),
             };
         }
+
+        private const int BpmValueBoxX = 89;
 
         private TextBox NewRangeBox(Point location) => new TextBox
         {

@@ -20,13 +20,11 @@
 
 ## Using it with osu!lazer
 
-lazer can't be read the way osu! stable can, so osu!beatsnap gets lazer's current map from **[tosu](https://github.com/tosuapp/tosu)**, the memory reader lazer players use for pp counters and overlays:
+Just start osu!lazer and osu!beatsnap, then pick a map in lazer's song select — it loads automatically. **Create Map** sends the new difficulty straight into lazer as its own set (your original set is never touched).
 
-1. Download tosu from its [releases](https://github.com/tosuapp/tosu/releases), unzip it and run `tosu.exe` (keep it running).
-2. Start osu!lazer and osu!beatsnap, then pick a map in lazer's song select. osu!beatsnap loads it automatically. The banner shows *"following lazer's song select through tosu"* while this works.
-3. Change the rate / settings and press **Create Map** (or `Ctrl+Shift+X`). The new `.osz` opens and lazer imports it as its **own** set, so your original set is never touched.
+How it works: lazer can't be read the way osu! stable can, so osu!beatsnap uses **[tosu](https://github.com/tosuapp/tosu)** (the memory reader lazer players use for pp counters). The first time lazer is detected, osu!beatsnap downloads the official tosu release into `%LOCALAPPDATA%\osu-beatsnap\tosu`, runs it hidden (no window, no dashboard, no in-game overlay), keeps it updated and stops it when you close osu!beatsnap. If you already run tosu yourself, that one is used.
 
-Without tosu you can still export a map from lazer as an `.osz` (editor: **File → Export → Export package**) and drop it on the window (or use **Open .osz / .osu**).
+You can also export a map from lazer as an `.osz` (editor: **File → Export → Export package**) and drop it on the window (or use **Open .osz / .osu**).
 
 ## Using it with osu! stable
 
