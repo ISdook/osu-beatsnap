@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using OsuBeatsnap.Core.Lazer;
+using OsuBeatsnap.Core.Logging;
 
 namespace OsuBeatsnap.Platform.Windows.Lazer
 {
@@ -39,7 +40,12 @@ namespace OsuBeatsnap.Platform.Windows.Lazer
                 if (!_installChecked || !_installer.IsInstalled)
                 {
                     _installChecked = true;
-                    if (!_installer.EnsureInstalled(text => Progress?.Invoke(text))) return false;
+                    if (!_installer.EnsureInstalled(text => Progress?.Invoke(text)))
+                    {
+                        AppLog.Warn("tosu: not installed and could not be downloaded");
+                        return false;
+                    }
+                    AppLog.Info("tosu: ready (" + _installer.InstalledTag + ") at " + _installer.ExePath);
                 }
                 else
                 {
@@ -62,10 +68,11 @@ namespace OsuBeatsnap.Platform.Windows.Lazer
                     if (_process == null) return false;
                     AttachToJob(_process);
                     if (_disposed) { Kill(_process); return false; }
+                    AppLog.Info("tosu: started, pid " + _process.Id);
                     return true;
                 }
-                catch (Win32Exception) { return false; }
-                catch (InvalidOperationException) { return false; }
+                catch (Win32Exception ex) { AppLog.Error("tosu: could not start " + _installer.ExePath, ex); return false; }
+                catch (InvalidOperationException ex) { AppLog.Error("tosu: could not start", ex); return false; }
             }
         }
 

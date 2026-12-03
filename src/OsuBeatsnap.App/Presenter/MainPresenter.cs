@@ -11,6 +11,7 @@ using OsuBeatsnap.Core.Export;
 using OsuBeatsnap.Core.Hotkeys;
 using OsuBeatsnap.Core.Import;
 using OsuBeatsnap.Core.Lazer;
+using OsuBeatsnap.Core.Logging;
 using OsuBeatsnap.Core.Models;
 using OsuBeatsnap.Core.Persistence;
 using OsuBeatsnap.Platform.Windows.Hotkeys;
@@ -107,7 +108,8 @@ namespace OsuBeatsnap.App.Presenter
             // ---- osu! watcher / hotkeys ---------------------------------------------------------------------------
             _watcher.ExecutableDetected += OnOsuExecutableDetected;
             _watcher.MapSelectScreenChanged += on => { _stableMapSelect = on; UpdateHotkeyHook(); };
-            _watcher.BeatmapSelected += path => FireAndForget(_controller.RequestBeatmapLoad(path));
+            _watcher.BeatmapSelected += path => { AppLog.Info("osu! stable: selected " + path); FireAndForget(_controller.RequestBeatmapLoad(path)); };
+            _watcher.ExecutableDetected += exe => AppLog.Info("osu! stable detected: " + (exe ?? "(path unknown)"));
             _hotkeys.HotkeyPressed += OnHotkey;
 
             // ---- osu!lazer (through tosu) -------------------------------------------------------------------------
@@ -156,33 +158,27 @@ namespace OsuBeatsnap.App.Presenter
         // create map
         // =============================================================================================================
 
-        public static readonly TimeSpan LazerEditWait = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan LazerEditWait = TimeSpan.FromMinutes(10);
+        private LazerWaitForm? _lazerWaitWindow;
         private System.Threading.CancellationTokenSource? _lazerWait;
 
         /// <summary>Used by tests: where to look for lazer's "Edit externally" folders (default: %TEMP%).</summary>
         public string? LazerEditRoot { get; set; }
 
+        /// <summary>True when osu!lazer is running or installed (set by Program). Null / false: maps are exported as an .osz.</summary>
+        public Func<bool>? LazerAvailable { get; set; }
+
         public async Task<BeatmapExportResult?> RunCreateMapAsync()
         {
-            if (_lazerWait != null) { _lazerWait.Cancel(); return null; } // second click while waiting: stop waiting
+            if (_lazerWait != null) { _lazerWaitWindow?.Activate(); return null; } // already waiting for lazer
 
-            // a map selected in osu!lazer: add the difficulty to its set through lazer's "Edit externally" when possible
-            string? checksum = _lazer?.ChecksumOf(_controller.OriginalBeatmap?.Filename);
-            if (checksum != null && _controller.State == EditorState.Ready && !_workflow.IsRunning)
+            // Maps from osu!lazer (or opened from a file while lazer is installed) are added to their set through lazer's
+            // "Edit externally": lazer re-imports the set with the new difficulty inside it. There is no separate-set export.
+            var original = _controller.OriginalBeatmap;
+            if (original != null && _controller.State == EditorState.Ready && !_workflow.IsRunning && IsLazerMap(original.Filename))
             {
-                string? mount = LazerEditMounts.Find(checksum, LazerEditRoot);
-                if (mount == null)
-                {
-                    switch (_dialogs.AskLazerTarget())
-                    {
-                        case LazerTargetChoice.Cancel:
-                            return null;
-                        case LazerTargetChoice.AddToSet:
-                            mount = await WaitForLazerEditFolderAsync(checksum);
-                            if (mount == null) return null;
-                            break;
-                    }
-                }
+                string? mount = await WaitForLazerEditFolderAsync(original);
+                if (mount == null) return null;
                 _controller.ExportTargetFolder = mount;
             }
 
@@ -191,6 +187,7 @@ namespace OsuBeatsnap.App.Presenter
             catch (Exception ex)
             {
                 // RunAsync reports export failures itself; anything else is a bug, but it must not take the process down
+                AppLog.Error("Create Map failed", ex);
                 _dialogs.ShowError(CreateMapWorkflow.ErrorTitle, CreateMapWorkflow.Describe(ex));
                 return null;
             }
@@ -199,33 +196,74 @@ namespace OsuBeatsnap.App.Presenter
                 _controller.ExportTargetFolder = null;
             }
 
+            if (result != null)
+                AppLog.Info("Created '" + result.OsuFileName + "'" + (result.TargetFolder != null ? " in lazer edit folder " + result.TargetFolder : " as " + result.OszPath));
             if (result?.TargetFolder != null)
                 _dialogs.ShowInfo("Added to osu!lazer",
-                    "The new difficulty was added to the set being edited in osu!lazer.\n\n" +
-                    "Switch to osu!lazer and click \"Finish editing and import changes\" - it then appears in the same set.");
+                    "The new difficulty was added to the set.\n\n" +
+                    "Last step: switch to osu!lazer and click \"Finish editing and import changes\".\n" +
+                    "It then appears in the same set as the other difficulties.");
             return result;
         }
 
-        private async Task<string?> WaitForLazerEditFolderAsync(string checksum)
+        private bool IsLazerMap(string? osuPath)
         {
+            if (string.IsNullOrEmpty(osuPath) || LazerAvailable == null) return false;
+            if (_lazer?.ChecksumOf(osuPath) != null) return true;            // selected in osu!lazer
+            string songs = _settings.SongsFolder;
+            bool inStableSongs = !string.IsNullOrWhiteSpace(songs)
+                                 && Path.GetFullPath(osuPath).StartsWith(Path.GetFullPath(songs).TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            if (inStableSongs) return false;                                  // osu! stable map: normal .osz import
+            try { return LazerAvailable(); }                                  // opened .osz/.osu: lazer if it is installed
+            catch (Exception ex) when (!(ex is OutOfMemoryException)) { return false; }
+        }
+
+        private async Task<string?> WaitForLazerEditFolderAsync(Core.Beatmaps.BeatmapDocument original)
+        {
+            string md5;
+            try { md5 = await Task.Run(() => LazerEditMounts.Md5(original.Filename)); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                AppLog.Error("could not read the loaded map " + original.Filename, ex);
+                _dialogs.ShowError(CreateMapWorkflow.ErrorTitle, "The loaded map file could not be read: " + ex.Message);
+                return null;
+            }
+            var hint = new LazerMapHint(original.Artist, original.Title, original.Creator);
+            AppLog.Info("Create Map for lazer map md5=" + md5 + " (" + hint + "), looking for lazer's Edit externally folder");
+
+            string? mount = await Task.Run(() => LazerEditMounts.Find(md5, LazerEditRoot, hint));
+            if (mount != null) { AppLog.Info("edit folder already open: " + mount); return mount; }
+
             var cts = new System.Threading.CancellationTokenSource(LazerEditWait);
             _lazerWait = cts;
+            var window = _view.ShowLazerWaitWindow(original.Artist + " - " + original.Title);
+            _lazerWaitWindow = window;
+            window.Cancelled += () => { if (!cts.IsCancellationRequested) cts.Cancel(); };
             try
             {
                 _view.SetCreateMapStatus("Waiting for lazer...");
+                int attempt = 0;
                 while (!cts.IsCancellationRequested)
                 {
-                    string? mount = await Task.Run(() => LazerEditMounts.Find(checksum, LazerEditRoot));
-                    if (mount != null) return mount;
+                    attempt++;
+                    mount = await Task.Run(() => LazerEditMounts.Find(md5, LazerEditRoot, hint, log: attempt % 15 == 1));
+                    if (mount != null)
+                    {
+                        AppLog.Info("found lazer edit folder after " + attempt + " checks: " + mount);
+                        window.SetStatus("Found it - adding the difficulty...");
+                        return mount;
+                    }
                     try { await Task.Delay(1000, cts.Token); }
                     catch (OperationCanceledException) { break; }
                 }
-                _dialogs.ShowInfo("Create Map", "Stopped waiting for osu!lazer's \"Edit externally\". Nothing was created.");
+                AppLog.Info("stopped waiting for lazer's edit folder after " + attempt + " checks");
                 return null;
             }
             finally
             {
                 _lazerWait = null;
+                _lazerWaitWindow = null;
+                window.Finish();
                 cts.Dispose();
                 if (!_disposed) _view.SetCreateMapStatus(null);
             }
@@ -312,6 +350,7 @@ namespace OsuBeatsnap.App.Presenter
         /// <summary>Opens <paramref name="path"/> (.osu, or .osz which is extracted first) in the editor.</summary>
         public void OpenMapFile(string path)
         {
+            AppLog.Info("open map file: " + path);
             if (_disposed || _importer == null) return;
             if (_controller.State == EditorState.GeneratingBeatmap || _workflow.IsRunning)
             {

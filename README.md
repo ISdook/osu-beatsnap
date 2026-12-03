@@ -22,7 +22,9 @@
 
 Just start osu!lazer and osu!beatsnap, then pick a map in lazer's song select — it loads automatically.
 
-**Create Map** adds the new difficulty to the same set through lazer's editor: open the map in lazer's editor → **File → Edit externally**, osu!beatsnap writes the difficulty into that set, then click **Finish editing and import changes** in lazer. (Or choose *Separate set* to import it as its own set.)
+**Create Map** adds the new difficulty to the same set through lazer's editor: a small window asks you to open the map in lazer's editor → **File → Edit externally**; osu!beatsnap then writes the difficulty into that set, and you click **Finish editing and import changes** in lazer.
+
+Something not working? **More! → Open Logs** opens the log folder (`%LOCALAPPDATA%\osu-beatsnap\logs`, crash reports included).
 
 How it works: lazer can't be read the way osu! stable can, so osu!beatsnap uses **[tosu](https://github.com/tosuapp/tosu)** (the memory reader lazer players use for pp counters). The first time lazer is detected, osu!beatsnap downloads the official tosu release into `%LOCALAPPDATA%\osu-beatsnap\tosu`, runs it hidden (no window, no dashboard, no in-game overlay), keeps it updated and stops it when you close osu!beatsnap. If you already run tosu yourself, that one is used.
 

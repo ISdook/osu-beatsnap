@@ -232,6 +232,20 @@ public class LazerEditFolderTests : IDisposable
     }
 
     [Fact]
+    public void Find_FallsBackToArtistTitleAndMapper_WhenNoFileHasTheMd5()
+    {
+        string mounted = Mount(new string('e', 64), ("x.osu", TestMaps.Standard(version: "Hard")));
+        Mount(new string('f', 64), ("y.osu", TestMaps.Standard(version: "Hard").Replace("Creator:Mapper", "Creator:Someone else")));
+        var hint = new LazerMapHint("Some Artist", "Test Song: Remix?", "Mapper");
+        Assert.Equal(mounted, LazerEditMounts.Find("0123456789abcdef0123456789abcdef", Path.Combine(_dir, "temp"), hint));
+        Assert.Null(LazerEditMounts.Find("0123456789abcdef0123456789abcdef", Path.Combine(_dir, "temp"), new LazerMapHint("Nobody", "Nothing", "Mapper")));
+    }
+
+    [Fact]
+    public void Find_WithLogging_DoesNotThrowWithoutALog()
+        => Assert.Null(LazerEditMounts.Find("0123456789abcdef0123456789abcdef", Path.Combine(_dir, "nope"), log: true));
+
+    [Fact]
     public void Find_IgnoresOldFolders()
     {
         string map = TestMaps.Standard();
@@ -247,5 +261,29 @@ public class LazerEditFolderTests : IDisposable
         Assert.Equal("c0ffee", stager.ChecksumOf(Path.Combine(_dir, "staged", "c0ffee", "map.osu")));
         Assert.Null(stager.ChecksumOf(Path.Combine(_dir, "Songs", "set", "map.osu")));
         Assert.Null(stager.ChecksumOf(null));
+    }
+}
+
+public class AppLogTests : IDisposable
+{
+    private readonly string _dir = TestMaps.TempDir();
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public void WritesLinesAndCrashReports()
+    {
+        OsuBeatsnap.Core.Logging.AppLog.Initialize(_dir);
+        OsuBeatsnap.Core.Logging.AppLog.Info("hello log");
+        string? crash = OsuBeatsnap.Core.Logging.AppLog.WriteCrashReport(new InvalidOperationException("boom"), "test", "9.9.9");
+        Assert.Contains("hello log", File.ReadAllText(Path.Combine(_dir, "osu-beatsnap.log")));
+        Assert.NotNull(crash);
+        string text = File.ReadAllText(crash!);
+        Assert.Contains("boom", text);
+        Assert.Contains("version: 9.9.9", text);
+        Assert.Contains("hello log", text);
     }
 }

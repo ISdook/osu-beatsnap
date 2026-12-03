@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OsuBeatsnap.Core.Beatmaps;
 using OsuBeatsnap.Core.Editor;
+using OsuBeatsnap.Core.Logging;
 
 namespace OsuBeatsnap.Core.Lazer;
 
@@ -138,9 +139,12 @@ public sealed class LazerWatcher : IDisposable
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is BeatmapParseException
                                    || ex is ArgumentException || ex is NotSupportedException || ex is FormatException)
         {
+            AppLog.Warn("lazer: could not copy the selected map (" + snapshot.Artist + " - " + snapshot.Title + " [" + snapshot.Version + "], file " +
+                        snapshot.BeatmapFile + " in " + snapshot.SongsFolder + ")", ex);
             _lastChecksum = key; // don't retry a broken map 2.5 times per second
             return;
         }
+        AppLog.Info("lazer: selected " + snapshot.Artist + " - " + snapshot.Title + " [" + snapshot.Version + "] md5=" + snapshot.Checksum + " -> " + staged);
         _lastChecksum = key;
         _ui.Send(() => BeatmapSelected?.Invoke(staged));
     }
@@ -148,6 +152,7 @@ public sealed class LazerWatcher : IDisposable
     private void SetStatus(LazerStatus status)
     {
         if (_status == status) return;
+        AppLog.Info("lazer status: " + _status + " -> " + status);
         _status = status;
         _ui.Send(() => StatusChanged?.Invoke(status));
     }

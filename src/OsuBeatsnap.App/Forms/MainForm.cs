@@ -85,6 +85,8 @@ namespace OsuBeatsnap.App.Forms
         public event Action<string>? OpenMapFileRequested;
         /// <summary>The small "Update" button in the title bar was clicked.</summary>
         public event Action? UpdateClicked;
+        /// <summary>"Open Logs" in the More! drawer.</summary>
+        public event Action? OpenLogsClicked;
 
         public MainForm()
         {
@@ -244,6 +246,7 @@ namespace OsuBeatsnap.App.Forms
             songsFolderButton.Click += (s, e) => OnSongsFolderClicked();
             openMapButton.Click += (s, e) => OnOpenMapClicked();
             openMapDrawerButton.Click += (s, e) => OnOpenMapClicked();
+            openLogsButton.Click += (s, e) => OpenLogsClicked?.Invoke();
             EnableFileDrop(this);
             resetButton.Click += (s, e) => ResetClicked?.Invoke();
             generateMapButton.Click += (s, e) => GenerateClicked?.Invoke();
@@ -442,6 +445,16 @@ namespace OsuBeatsnap.App.Forms
         {
             _createMapStatus = text;
             Render(_snapshot);
+        }
+
+        /// <summary>Shows the non-modal "waiting for osu!lazer" window next to the main window.</summary>
+        public LazerWaitForm ShowLazerWaitWindow(string mapName)
+        {
+            var window = new LazerWaitForm(mapName) { Owner = this };
+            window.StartPosition = FormStartPosition.Manual;
+            window.Location = new Point(Math.Max(0, Left + (Width - window.Width) / 2), Math.Max(0, Top + 120));
+            window.Show(this);
+            return window;
         }
 
         public const string DefaultHintTitle = "Select a map in osu!";

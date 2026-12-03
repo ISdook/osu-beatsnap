@@ -18,6 +18,7 @@ using OsuBeatsnap.Core.Editor;
 using OsuBeatsnap.Core.Export;
 using OsuBeatsnap.Core.Import;
 using OsuBeatsnap.Core.Lazer;
+using OsuBeatsnap.Core.Logging;
 using OsuBeatsnap.Core.Models;
 using OsuBeatsnap.Core.Persistence;
 using OsuBeatsnap.Core.StarRating;
@@ -87,7 +88,14 @@ namespace OsuBeatsnap.App
 
             var options = LaunchOptions.Parse(args);
             if (options.SelfTestFolder != null) return SelfTest.Run(options.SelfTestFolder);
-            if (!options.Demo) AppUpdater.FinishPreviousUpdate(options.UpdatedFrom);
+            if (!options.Demo)
+            {
+                AppLog.Initialize(Path.Combine(AppPaths.Default().DataDirectory, "logs"));
+                AppLog.Info("version " + AppVersion() + ", exe " + Application.ExecutablePath + ", runtime " + EmbeddedRuntime.Directory +
+                            ", os " + Environment.OSVersion + ", temp " + Path.GetTempPath());
+                InstallCrashHandlers();
+                AppUpdater.FinishPreviousUpdate(options.UpdatedFrom);
+            }
 
             Mutex? singleInstance = null;
             if (!options.Demo)
@@ -155,6 +163,51 @@ namespace OsuBeatsnap.App
             }
         }
 
+        private static string AppVersion()
+            => new VersionConfigStore(Path.Combine(EmbeddedRuntime.Directory, "version.txt")).CurrentVersion ?? "?";
+
+        /// <summary>Unhandled errors are written to logs\crash-*.txt and reported instead of the app silently disappearing.</summary>
+        private static void InstallCrashHandlers()
+        {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) => ReportCrash(e.Exception, "UI thread", canContinue: true);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+            {
+                if (e.ExceptionObject is Exception ex) ReportCrash(ex, "background thread", canContinue: false);
+            };
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) =>
+            {
+                AppLog.Error("unobserved task exception", e.Exception);
+                e.SetObserved();
+            };
+        }
+
+        private static int _reportingCrash;
+
+        private static void ReportCrash(Exception ex, string where, bool canContinue)
+        {
+            string? file = AppLog.WriteCrashReport(ex, where, AppVersion());
+            if (Interlocked.Exchange(ref _reportingCrash, 1) == 1) return; // one dialog at a time
+            try
+            {
+                string text = "osu!beatsnap ran into an error:\n" + ex.Message + "\n\n" +
+                              (file != null ? "A crash report was saved:\n" + file + "\n\nOpen the logs folder?" : "The crash report could not be saved.");
+                var answer = MessageBox.Show(text, "osu!beatsnap - error", file != null ? MessageBoxButtons.YesNo : MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (answer == DialogResult.Yes) OpenLogsFolder();
+            }
+            catch (Exception) { /* never throw from the crash handler */ }
+            finally { Interlocked.Exchange(ref _reportingCrash, 0); }
+            if (!canContinue) Environment.Exit(1);
+        }
+
+        internal static void OpenLogsFolder()
+        {
+            string? dir = AppLog.Directory;
+            if (dir == null || !Directory.Exists(dir)) return;
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+
         /// <summary>The composition root: wires the real engines (oppai, SoundTouch, osu! memory reader, keyboard hook) to the form.</summary>
         private static MainPresenter CreatePresenter(MainForm form, VersionConfigStore versionStore)
         {
@@ -195,8 +248,14 @@ namespace OsuBeatsnap.App
             form.FormClosed += (s, e) => tosuHost.Dispose();
             var lazer = new LazerWatcher(new TosuHttpClient(), stager, OsuClients.IsLazerRunning, dispatcher, tosuHost.EnsureRunning);
 
+            tosuHost.Progress += text => AppLog.Info("tosu: " + text);
+            form.OpenLogsClicked += OpenLogsFolder;
+
             return new MainPresenter(form, controller, workflow, settings, settingsStore, presetStore, versionStore, watcher, hotkeys,
-                new HotkeySound(), dialogs, importer, lazer);
+                new HotkeySound(), dialogs, importer, lazer)
+            {
+                LazerAvailable = () => OsuClients.IsLazerRunning() || OsuClients.FindLazerExe() != null,
+            };
         }
 
         private static void ApplyDemo(MainForm form, LaunchOptions options)

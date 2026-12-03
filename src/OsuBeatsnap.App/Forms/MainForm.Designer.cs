@@ -59,7 +59,7 @@ namespace OsuBeatsnap.App.Forms
 
         // ---- More! drawer --------------------------------------------------------------------------------------
         private OsuCheckBox changePitchCheck = null!, noSpinnersCheck = null!, highQualityMp3Check = null!, updatesCheck = null!;
-        private Button editHotkeysButton = null!, deleteMp3sButton = null!, openMapDrawerButton = null!;
+        private Button editHotkeysButton = null!, deleteMp3sButton = null!, openMapDrawerButton = null!, openLogsButton = null!;
 
         // ---- bottom bar ----------------------------------------------------------------------------------------
         private OsuButton songsFolderButton = null!, openMapButton = null!, resetButton = null!, generateMapButton = null!;
@@ -296,11 +296,12 @@ namespace OsuBeatsnap.App.Forms
             editHotkeysButton = NewDrawerButton("Edit Hotkeys", new Rectangle(328, 11, 89, 23));
             deleteMp3sButton = NewDrawerButton("Delete Unused MP3s", new Rectangle(280, 38, 137, 23));
             openMapDrawerButton = NewDrawerButton("Open Map File", new Rectangle(214, 11, 108, 23));
+            openLogsButton = NewDrawerButton("Open Logs", new Rectangle(196, 38, 80, 23));
 
             extrasPanel.Controls.AddRange(new Control[]
             {
                 changePitchCheck, noSpinnersCheck, highQualityMp3Check, updatesCheck,
-                editHotkeysButton, deleteMp3sButton, openMapDrawerButton,
+                editHotkeysButton, deleteMp3sButton, openMapDrawerButton, openLogsButton,
             });
             foreach (var c in extrasPanel.Controls.OfType<OsuCheckBox>()) c.BackColor = ThemeColors.ExtrasBg;
 

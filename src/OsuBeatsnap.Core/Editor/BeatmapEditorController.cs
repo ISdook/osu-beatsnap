@@ -196,6 +196,7 @@ public sealed class BeatmapEditorController : IDisposable
         catch (Exception ex) when (ex is BeatmapParseException || ex is IOException || ex is UnauthorizedAccessException
                                    || ex is FormatException || ex is OverflowException || ex is ArgumentException)
         {
+            Logging.AppLog.Warn("could not load beatmap " + path, ex);
             return new LoadOutcome { Failed = true };
         }
     }
